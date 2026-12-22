@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.0 (stable, GitHub App scope)
+
+- First stable release for anonymous GitHub App v2/v3 direct submissions and moderated pull requests with signed callbacks.
+- Require authentication on both entry API versions when either site authentication flag is enabled; preserve each version's original token fields and anonymous behavior when neither requires authentication.
+- Enforce exact site browser origin policy in addition to server policy; preserve native origin-less requests and reject disallowed origins.
+- Real isolated GitHub App integration covers direct writes, cross-version rejection, legitimate origin, moderation close/merge, locally signed callback and exact fixture cleanup. Public CI includes lint, unit and acceptance tests, Docker and production dependency audit.
+- Validate your own public webhook delivery and Akismet setup in staging. GitLab, external OAuth sign-in, Mailgun notifications and legacy token/v1 modes remain experimental/unvalidated for production. No package or container registry publication.
+
 ## v0.1.0-rc.1 (prerelease)
 
 - Independent MIT fork of Staticman with original licence and history preserved.
