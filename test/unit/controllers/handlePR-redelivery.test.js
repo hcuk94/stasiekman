@@ -44,11 +44,16 @@ test('irrelevant actions never fetch the pull request', async () => {
 })
 
 test('merged pull request notifies and cleans up once on concurrent and later redeliveries', async () => {
+  let sendStarted
   let resolveMail
-  mockProcessMerge.mockImplementationOnce(() => new Promise(resolve => { resolveMail = resolve }))
+  const started = new Promise(resolve => { sendStarted = resolve })
+  mockProcessMerge.mockImplementationOnce(() => new Promise(resolve => {
+    resolveMail = resolve
+    sendStarted()
+  }))
   const first = handlePR('blog', data)
   const second = handlePR('blog', data)
-  while (!resolveMail) await Promise.resolve()
+  await started
   resolveMail()
   await Promise.all([first, second])
   await handlePR('blog', data)
