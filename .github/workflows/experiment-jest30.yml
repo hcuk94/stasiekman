@@ -1,51 +1,88 @@
-name: Compare dev-inclusive audits of exact public locks (DO NOT MERGE)
+name: Narrow Jest 29 ESM transform experiment (DO NOT MERGE)
 on:
   pull_request:
     branches: [master]
 permissions:
   contents: read
 jobs:
-  dev-audit:
+  babel-compat:
     if: github.head_ref == 'experiment/jest30-esm-dependencies'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: baseline
-            ref: '98ce554220ba51f5ed2f53b8ecd2508d90cf4508'
-          - label: candidate
-            ref: '1879072fe276ae081ede09f17bb3588c4a290567'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ matrix.ref }}
+          ref: '1879072fe276ae081ede09f17bb3588c4a290567'
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.24.0'
-      - name: Audit exact public lock including development dependencies
-        env:
-          EXPECTED_REF: ${{ matrix.ref }}
+      - name: Restore audited baseline lock then generate minimal new test configuration
         shell: bash
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = "$EXPECTED_REF"
-          npm_status=0
-          npm audit --json > audit.json || npm_status=$?
+          test "$(git rev-parse HEAD)" = '1879072fe276ae081ede09f17bb3588c4a290567'
+          git show 98ce554220ba51f5ed2f53b8ecd2508d90cf4508:package.json > package.json
+          git show 98ce554220ba51f5ed2f53b8ecd2508d90cf4508:package-lock.json > package-lock.json
+          npm install --package-lock-only --save-dev --save-exact --ignore-scripts --no-audit --no-fund @babel/plugin-transform-modules-commonjs@7.29.14
+          npm install --package-lock-only --save-exact --ignore-scripts --no-audit --no-fund uuid@14.0.3 markdown-table@3.1.0
           node <<'NODE'
           const fs = require('node:fs')
           const assert = require('node:assert/strict')
-          const audit = JSON.parse(fs.readFileSync('audit.json'))
-          assert.ok(audit.metadata && audit.metadata.vulnerabilities)
-          const counts = {}
-          for (const k of ['info', 'low', 'moderate', 'high', 'critical', 'total']) {
-            assert.ok(Number.isInteger(audit.metadata.vulnerabilities[k]))
-            counts[k] = audit.metadata.vulnerabilities[k]
+          const p = JSON.parse(fs.readFileSync('package.json'))
+          const lock = JSON.parse(fs.readFileSync('package-lock.json'))
+          assert.equal(p.version, '0.1.0')
+          assert.equal(p.private, true)
+          assert.equal(lock.packages['node_modules/jest'].version, '29.7.0')
+          assert.equal(lock.packages['node_modules/uuid'].version, '14.0.3')
+          assert.equal(lock.packages['node_modules/markdown-table'].version, '3.1.0')
+          assert.equal(lock.packages['node_modules/@babel/plugin-transform-modules-commonjs'].version, '7.29.14')
+          p.jest.transform = {
+            '[/\\\\]node_modules[/\\\\](?:uuid|markdown-table)[/\\\\].+\\.js$': ['babel-jest', {
+              babelrc: false,
+              configFile: false,
+              plugins: ['@babel/plugin-transform-modules-commonjs']
+            }],
+            '^.+\\.[jt]sx?$': 'babel-jest'
           }
-          console.log('DEV_AUDIT_COUNTS:' + JSON.stringify(counts))
-          const publicAdvisories = Object.fromEntries(Object.entries(audit.vulnerabilities || {}).map(([name, v]) => [name, { severity: v.severity, via: v.via.map(a => typeof a === 'string' ? a : { title: a.title, source: a.source, url: a.url, severity: a.severity }) }]))
-          console.log('DEV_AUDIT_PUBLIC_ADVISORIES:' + JSON.stringify(publicAdvisories))
+          p.jest.transformIgnorePatterns = ['[/\\\\]node_modules[/\\\\](?!(?:uuid|markdown-table)[/\\\\])']
+          fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n')
+          for (const x of Object.values(lock.packages)) {
+            if (x.resolved) {
+              const u = new URL(x.resolved)
+              assert.equal(u.protocol, 'https:')
+              assert.equal(u.hostname, 'registry.npmjs.org')
+              assert.equal(u.username, '')
+              assert.equal(u.password, '')
+              assert.equal(u.search, '')
+            }
+          }
           NODE
-          echo "Audit exit status: $npm_status"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Audit full lock
+        shell: bash
+        run: |
+          set -eu
+          npm audit --json > audit.json || true
+          node <<'NODE'
+          const fs = require('node:fs')
+          const assert = require('node:assert/strict')
+          const x = JSON.parse(fs.readFileSync('audit.json'))
+          const counts = x.metadata.vulnerabilities
+          console.log('FULL_AUDIT_COUNTS:' + JSON.stringify(counts))
+          assert.equal(counts.total, 0)
+          NODE
+      - run: npm test -- --runInBand
+      - name: Emit public manifest and lockfile only after successful tests
+        shell: bash
+        run: |
+          set -eu
+          for file in package.json package-lock.json; do
+            size="$(wc -c < "$file")"
+            test "$size" -gt 0
+            test "$size" -lt 650000
+            echo "PUBLIC_BEGIN:$file:$size:$(sha256sum "$file" | cut -d' ' -f1)"
+            base64 -w 512 "$file" | sed 's/^/B64:/'
+            echo "PUBLIC_END:$file"
+          done
