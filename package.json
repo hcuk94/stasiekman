@@ -1,6 +1,6 @@
 {
   "name": "stasiekman",
-  "version": "0.1.0-dev",
+  "version": "0.1.0-rc.1",
   "description": "Open-source Staticman fork for Git-powered websites",
   "main": "index.js",
   "scripts": {
