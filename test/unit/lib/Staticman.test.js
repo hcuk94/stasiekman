@@ -1517,7 +1517,7 @@ describe('Staticman interface', () => {
 
       jest.mock('./../../../lib/SubscriptionsManager', () => {
         return jest.fn(() => ({
-          send: jest.fn(),
+          send: jest.fn().mockResolvedValue(null),
           set: mockSubscriptionSet
         }))
       })
@@ -1591,7 +1591,7 @@ describe('Staticman interface', () => {
     })
 
     test('commits the generated file directly if moderation is disabled', async () => {
-      const mockSubscriptionSend = jest.fn()
+      const mockSubscriptionSend = jest.fn().mockResolvedValue(null)
 
       jest.mock('./../../../lib/SubscriptionsManager', () => {
         return jest.fn(() => ({

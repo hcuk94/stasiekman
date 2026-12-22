@@ -8,6 +8,10 @@ module.exports = async (repo, data) => {
     return
   }
 
+  // A fork-origin PR must never delete a branch on the target repository.
+  const headRepo = data.pull_request && data.pull_request.head && data.pull_request.head.repo
+  if (data.pull_request && (!headRepo || headRepo.full_name !== data.repository.owner.login + '/' + data.repository.name)) return null
+
   const github = await new GitHub({
     username: data.repository.owner.login,
     repository: data.repository.name,
@@ -16,7 +20,7 @@ module.exports = async (repo, data) => {
 
   try {
     const review = await github.getReview(data.number)
-    if (review.sourceBranch.indexOf('staticman_')) {
+    if (!review.sourceBranch.startsWith('staticman_')) {
       return null
     }
 
@@ -30,10 +34,22 @@ module.exports = async (repo, data) => {
       if (bodyMatch && (bodyMatch.length === 2)) {
         try {
           const parsedBody = JSON.parse(bodyMatch[1])
-          const staticman = await new Staticman(parsedBody.parameters)
+          const parameters = parsedBody.parameters || {}
+          if (parameters.username !== data.repository.owner.login ||
+            parameters.repository !== data.repository.name ||
+            parameters.branch !== review.targetBranch ||
+            (parameters.service && parameters.service !== 'github')) {
+            return null
+          }
+          const version = parameters.version || (parameters.property ? '2' : '1')
+          if (!['1', '2', '3'].includes(version)) return null
+          const staticman = await new Staticman({
+            username: parameters.username, repository: parameters.repository, branch: review.targetBranch,
+            property: parameters.property, version, service: 'github'
+          })
 
-          staticman.setConfigPath(parsedBody.configPath)
-          staticman.processMerge(parsedBody.fields, parsedBody.options)
+          staticman.setConfigPath()
+          await staticman.processMerge(parsedBody.fields, parsedBody.options)
         } catch (err) {
           return Promise.reject(err)
         }
@@ -41,8 +57,6 @@ module.exports = async (repo, data) => {
     }
     return github.deleteBranch(review.sourceBranch)
   } catch (e) {
-    console.log(e.stack || e)
-
     return Promise.reject(e)
   }
 }
