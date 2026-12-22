@@ -126,3 +126,69 @@ test('an old unmerged close delivered after a later merge does not notify', asyn
   expect(mockProcessMerge).toHaveBeenCalledTimes(1)
   expect(mockDeleteBranch).toHaveBeenCalledTimes(1)
 })
+
+describe('opt-in persistent ledger', () => {
+  const fs = require('fs')
+  const os = require('os')
+  const path = require('path')
+  let directory
+  function resetHandler () {
+    jest.resetModules()
+    require('../../../config').set('notificationLedgerPath', directory)
+    return require('../../../controllers/handlePR')
+  }
+  beforeEach(() => {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), 'stasiekman-webhook-ledger-'))
+    handlePR = resetHandler()
+    data.repository.id = 12345
+    data.pull_request.merged = true
+    data.pull_request.closed_at = '2026-01-01T00:01:00Z'
+  })
+  afterEach(() => {
+    require('../../../config').set('notificationLedgerPath', null)
+    fs.rmSync(directory, { recursive: true, force: true })
+  })
+
+  test('cleanup can retry after restart without re-sending acknowledged notification or reading edited metadata', async () => {
+    const send = jest.fn().mockResolvedValue('Queued')
+    mockProcessMerge.mockImplementation((fields, options, deliver) => deliver(send))
+    mockDeleteBranch.mockRejectedValueOnce({ statusCode: 503 })
+    await expect(handlePR('blog', data)).rejects.toMatchObject({ statusCode: 503 })
+    const restarted = resetHandler()
+    mockGetReview.mockResolvedValue({ ...review, body: 'Edited description after merge' })
+    await expect(restarted('blog', data)).resolves.toBeUndefined()
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(mockProcessMerge).toHaveBeenCalledTimes(1)
+    expect(mockDeleteBranch).toHaveBeenCalledTimes(2)
+  })
+
+  test('a definitive mail rejection retries after a restart, but loss of acknowledgement does not', async () => {
+    const send = jest.fn().mockRejectedValueOnce({ statusCode: 429 }).mockResolvedValueOnce('Queued')
+    mockProcessMerge.mockImplementation((fields, options, deliver) => deliver(send))
+    await expect(handlePR('blog', data)).rejects.toMatchObject({ statusCode: 429 })
+    expect(mockDeleteBranch).not.toHaveBeenCalled()
+    await resetHandler()('blog', data)
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(mockDeleteBranch).toHaveBeenCalledTimes(1)
+    const newEvent = { ...data, number: 124 }
+    send.mockRejectedValueOnce(new Error('Transport timed out'))
+    await expect(resetHandler()('blog', newEvent)).rejects.toThrow('Notification delivery pending or uncertain')
+    await expect(resetHandler()('blog', newEvent)).rejects.toThrow('Notification delivery pending or uncertain')
+    expect(send).toHaveBeenCalledTimes(3)
+    expect(mockDeleteBranch).toHaveBeenCalledTimes(1)
+  })
+
+  test('unmerged and stale closure events never claim a merged notification', async () => {
+    mockGetReview.mockResolvedValueOnce({ ...review, state: 'closed' })
+    const stale = { ...data, pull_request: { ...data.pull_request, merged: false } }
+    await handlePR('blog', stale)
+    expect(fs.readdirSync(directory)).toEqual([])
+    await resetHandler()('blog', stale)
+    expect(fs.readdirSync(directory)).toEqual([])
+    const send = jest.fn().mockResolvedValue('Queued')
+    mockProcessMerge.mockImplementation((fields, options, deliver) => deliver(send))
+    await resetHandler()('blog', data)
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(fs.readdirSync(directory)).toHaveLength(1)
+  })
+})

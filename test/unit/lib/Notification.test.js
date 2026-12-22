@@ -82,3 +82,12 @@ test('escapes ampersands in safe links and omits links without configured destin
   expect(notification._buildMessage({}, options, { allowedOrigins: ['eduardoboucas.com'] })).toContain('href="https://eduardoboucas.com/article?x=1&amp;y=2"')
   expect(notification._buildMessage({}, options, {})).not.toContain('Click here</a> to see it')
 })
+
+test('uses only a trusted opaque delivery ID as Mailgun reconciliation metadata', () => {
+  const notification = new Notification(mockMailAgent)
+  const deliveryId = 'a'.repeat(64)
+  notification.send('thread@example.invalid', {}, {}, {deliveryId})
+  expect(mockSendFn.mock.calls[0][0]['v:stasiekman_delivery_id']).toBe(deliveryId)
+  notification.send('thread@example.invalid', {}, {}, {deliveryId: 'not-a-digest'})
+  expect(mockSendFn.mock.calls[1][0]['v:stasiekman_delivery_id']).toBeUndefined()
+})

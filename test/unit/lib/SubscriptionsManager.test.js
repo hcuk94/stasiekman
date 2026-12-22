@@ -28,3 +28,20 @@ test('subscription rejects rather than hanging when list lookup fails', async ()
   expect(createList).not.toHaveBeenCalled()
   expect(createMember).not.toHaveBeenCalled()
 })
+
+test('passes a durable delivery claim only around the actual send, not the lookup', async () => {
+  const send = jest.fn((data, callback) => callback(null, { message: 'Queued' }))
+  const mail = {
+    domain: 'example.invalid',
+    lists: () => ({
+      info: callback => callback(null, { list: {} })
+    }),
+    messages: () => ({ send })
+  }
+  const manager = new SubscriptionsManager({ username: 'example', repository: 'test' }, {}, mail)
+  const deliveryId = 'b'.repeat(64)
+  const deliver = jest.fn(operation => operation(deliveryId))
+  await expect(manager.send('entry', {}, {}, {get: () => undefined}, deliver)).resolves.toEqual({ message: 'Queued' })
+  expect(deliver).toHaveBeenCalledTimes(1)
+  expect(send.mock.calls[0][0]['v:stasiekman_delivery_id']).toEqual(deliveryId)
+})

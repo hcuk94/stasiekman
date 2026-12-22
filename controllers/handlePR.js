@@ -2,6 +2,8 @@
 
 const GitHub = require('../lib/GitHub')
 const Staticman = require('../lib/Staticman')
+const config = require('../config')
+const { NotificationLedger } = require('../lib/NotificationLedger')
 
 // Retain recent successes and pending notification state in this process. This
 // is intentionally bounded, not a distributed or durable delivery ledger.
@@ -62,10 +64,14 @@ async function processDelivery (data, entry) {
     if (review.state === 'merged' && data.pull_request && data.pull_request.merged === false) return null
 
     if (review.state === 'merged' && !entry.notified) {
-      const bodyMatch = review.body.match(/(?:.*?)<!--staticman_notification:(.+?)-->(?:.*?)/i)
+      const ledgerPath = config.get('notificationLedgerPath')
+      const ledger = ledgerPath ? new NotificationLedger(ledgerPath, data.repository, data.number) : null
+      // A durable acknowledgement survives restarts and skips further
+      // notification/config lookups even when branch cleanup previously failed.
+      if (!ledger || !(await ledger.accepted())) {
+        const bodyMatch = review.body.match(/(?:.*?)<!--staticman_notification:(.+?)-->(?:.*?)/i)
 
-      if (bodyMatch && (bodyMatch.length === 2)) {
-        try {
+        if (bodyMatch && (bodyMatch.length === 2)) {
           const parsedBody = JSON.parse(bodyMatch[1])
           const parameters = parsedBody.parameters || {}
           if (parameters.username !== data.repository.owner.login ||
@@ -76,22 +82,26 @@ async function processDelivery (data, entry) {
           }
           const version = parameters.version || (parameters.property ? '2' : '1')
           if (!['1', '2', '3'].includes(version)) return null
-          const staticman = await new Staticman({
-            username: parameters.username,
-            repository: parameters.repository,
-            branch: review.targetBranch,
-            property: parameters.property,
-            version,
-            service: 'github'
-          })
-
-          staticman.setConfigPath()
-          await staticman.processMerge(parsedBody.fields, parsedBody.options)
-          entry.notified = true
-        } catch (err) {
-          return Promise.reject(err)
+          const notify = async deliver => {
+            const staticman = await new Staticman({
+              username: parameters.username,
+              repository: parameters.repository,
+              branch: review.targetBranch,
+              property: parameters.property,
+              version,
+              service: 'github'
+            })
+            staticman.setConfigPath()
+            if (deliver) return staticman.processMerge(parsedBody.fields, parsedBody.options, deliver)
+            return staticman.processMerge(parsedBody.fields, parsedBody.options)
+          }
+          if (ledger) await ledger.run(notify)
+          else await notify()
+        } else if (ledger) {
+          await ledger.run(async () => null)
         }
       }
+      entry.notified = true
     }
     return cleanupBranch(github, review.sourceBranch)
   } catch (e) {

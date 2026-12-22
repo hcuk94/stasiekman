@@ -306,3 +306,83 @@ test.each([
   else expect(failure.data.success).toBe(false)
   expect(nock.isDone()).toBe(true)
 })
+
+test('signed webhook persists real adapter acknowledgement and retries only cleanup on another closure delivery', async () => {
+  const fs = require('fs')
+  const path = require('path')
+  const os = require('os')
+  const md5 = require('md5')
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'stasiekman-signed-ledger-'))
+  const settings = {
+    notificationLedgerPath: directory,
+    'email.apiKey': 'synthetic-key',
+    'email.domain': 'example.invalid'
+  }
+  const previous = {}
+  Object.entries(settings).forEach(([key, value]) => {
+    previous[key] = config.get(key)
+    config.set(key, value)
+  })
+
+  const number = 987
+  const branch = 'staticman_durable'
+  const description = '<!--staticman_notification:' + JSON.stringify({
+    parameters: {
+      username: 'demo', repository: 'blog', branch: 'main',
+      property: 'comments', version: '2', service: 'github'
+    },
+    fields: { message: 'A reply' },
+    options: { parent: 'entry' }
+  }) + '-->'
+  const review = { title: 'Moderated entry', body: description, state: 'closed', merged: true, head: { ref: branch }, base: { ref: 'main' } }
+  function deliver (closedAt) {
+    const payload = JSON.stringify({
+      number,
+      action: 'closed',
+      repository: { id: 6789, name: 'blog', owner: { login: 'demo' } },
+      pull_request: { closed_at: closedAt, merged: true, head: { repo: { full_name: 'demo/blog' } } }
+    })
+    return post('/v1/webhook', payload, {
+      'content-type': 'application/json',
+      'x-github-event': 'pull_request',
+      'x-hub-signature-256': 'sha256=' + createHmac('sha256', webhookSecret).update(payload).digest('hex')
+    })
+  }
+
+  try {
+    nock(github, {reqheaders: { authorization: 'token ' + legacyToken }})
+      .get(repoPath + '/pulls/' + number).reply(200, review)
+      .delete(repoPath + '/git/refs/heads/' + branch).reply(503)
+    const content = yaml.dump({
+      comments: {
+        allowedFields: ['message'], requiredFields: ['message'], branch: 'main',
+        format: 'yaml', filename: 'comment', path: 'comments', moderation: true,
+        notifications: { enabled: true }
+      }
+    })
+    nock(github, {reqheaders: { authorization: 'token ' + legacyToken }})
+      .get(repoPath + '/contents/staticman.yml').query({ref: 'main'})
+      .reply(200, {content: Buffer.from(content).toString('base64')})
+    const list = md5('demo-blog-entry') + '@example.invalid'
+    nock('https://api.mailgun.net')
+      .get(new RegExp('^/v3/lists/' + list.replace('@', '(@|%40)') + '$'))
+      .reply(200, { list: {address: list} })
+      .post('/v3/example.invalid/messages').reply(200, {id: 'synthetic-id', message: 'Queued'})
+    expect((await deliver('2026-01-01T00:00:00Z')).status).toBe(500)
+    expect(nock.pendingMocks()).toEqual([])
+    const [digest] = fs.readdirSync(directory)
+    expect(digest).toMatch(/^[a-f0-9]{64}$/)
+    expect(fs.readdirSync(path.join(directory, digest))).toEqual(['accepted'])
+
+    // Distinct cache key, same repository ID and merge. Later body edits
+    // cannot trigger mail again; neither site config nor Mailgun is mocked.
+    nock(github, {reqheaders: { authorization: 'token ' + legacyToken }})
+      .get(repoPath + '/pulls/' + number).reply(200, { ...review, body: 'Description edited' })
+      .delete(repoPath + '/git/refs/heads/' + branch).reply(204)
+    expect((await deliver('2026-01-01T00:00:01Z')).status).toBe(204)
+    expect(nock.pendingMocks()).toEqual([])
+  } finally {
+    Object.entries(previous).forEach(([key, value]) => config.set(key, value))
+    fs.rmSync(directory, { recursive: true, force: true })
+  }
+})

@@ -3,6 +3,7 @@
 const convict = require('convict')
 const path = require('path')
 const fs = require('fs')
+const { validateLedgerPath } = require('./lib/NotificationLedger')
 
 const schema = {
   akismet: {
@@ -52,6 +53,13 @@ const schema = {
       default: 'noreply@staticman.net',
       env: 'EMAIL_FROM'
     }
+  },
+  notificationLedgerPath: {
+    doc: 'Optional existing private local POSIX directory for durable moderation notification delivery claims.',
+    format: String,
+    default: null,
+    nullable: true,
+    env: 'NOTIFICATION_LEDGER_PATH'
   },
   env: {
     doc: 'The applicaton environment.',
@@ -161,6 +169,8 @@ const fileName = path.join(__dirname, 'config.' + config.get('env') + '.json')
 try {
   if (fs.existsSync(fileName)) config.loadFile(fileName)
   config.validate({ allowed: 'strict' })
+  const notificationLedgerPath = config.get('notificationLedgerPath')
+  if (notificationLedgerPath !== null) validateLedgerPath(notificationLedgerPath)
   const origins = config.get('allowedOrigins').split(',').map(s => s.trim())
   if (origins[0] !== '*' || origins.length !== 1) {
     if (!origins.every(origin => {
