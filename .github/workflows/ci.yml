@@ -17,6 +17,9 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Native CommonJS dependency smoke test
+        run: |
+          node -e "const assert = require('node:assert/strict'); const uuid = require('uuid'); const id = uuid.v1(); assert(uuid.validate(id)); assert.equal(uuid.version(id), 1); const {markdownTable} = require('markdown-table'); assert(markdownTable([['Field','Content'],['name','example']]).includes('example')); require('./lib/Staticman')"
       - run: npm test -- --runInBand
       - run: docker build -t stasiekman-ci:local .
   production-audit:
@@ -29,4 +32,6 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=low
+      - name: Audit full development and production dependency graph
+        run: npm audit --audit-level=low
