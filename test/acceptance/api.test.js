@@ -273,3 +273,20 @@ describe('Entry endpoint', () => {
     }
   })
 })
+
+
+describe('Rate limiter', () => {
+  test('responds with a structured 429 after repeated invalid entry attempts', async () => {
+    for (let i = 0; i < 12; i++) {
+      try {
+        await request({ method: 'POST', uri: '/v9/entry/test/repo/main/comments' })
+      } catch (error) {
+        if (error.statusCode === 429) {
+          expect(JSON.parse(error.error)).toEqual({ success: false, errorCode: 'RATE_LIMITED' })
+          return
+        }
+      }
+    }
+    throw new Error('Rate limit was not applied')
+  })
+})

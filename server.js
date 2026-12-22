@@ -1,7 +1,7 @@
 const bodyParser = require('body-parser')
 const config = require('./config')
 const express = require('express')
-const ExpressBrute = require('express-brute')
+const { rateLimit } = require('express-rate-limit')
 const GithubWebHook = require('express-github-webhook')
 const objectPath = require('object-path')
 
@@ -30,9 +30,15 @@ class StaticmanAPI {
   }
 
   initialiseBruteforceProtection () {
-    const store = new ExpressBrute.MemoryStore()
-
-    this.bruteforce = new ExpressBrute(store)
+    this.bruteforce = {
+      prevent: rateLimit({
+        windowMs: 60 * 1000,
+        limit: 10,
+        standardHeaders: 'draft-7',
+        legacyHeaders: false,
+        message: { success: false, errorCode: 'RATE_LIMITED' }
+      })
+    }
   }
 
   initialiseCORS () {
