@@ -44,8 +44,12 @@ module.exports = async (repo, data) => {
           const version = parameters.version || (parameters.property ? '2' : '1')
           if (!['1', '2', '3'].includes(version)) return null
           const staticman = await new Staticman({
-            username: parameters.username, repository: parameters.repository, branch: review.targetBranch,
-            property: parameters.property, version, service: 'github'
+            username: parameters.username,
+            repository: parameters.repository,
+            branch: review.targetBranch,
+            property: parameters.property,
+            version,
+            service: 'github'
           })
 
           staticman.setConfigPath()
