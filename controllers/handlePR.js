@@ -40,7 +40,6 @@ async function cleanupBranch (github, branch) {
 }
 
 async function processDelivery (data, entry) {
-
   const github = await new GitHub({
     username: data.repository.owner.login,
     repository: data.repository.name,
