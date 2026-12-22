@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Validate Node.js 24 and 26 LTS in CI and use the patched Node.js 26.15.1 Docker base. Node 24 remains supported for native deployments.
+
 - Update UUID and Markdown table generation with CommonJS runtime smoke tests and a narrowly scoped Jest 29 ESM transform. Keep the development and production dependency audits clean.
 - Protect existing YAML parsing and generated slug behavior with compatibility fixtures before major-format upgrades.
 
