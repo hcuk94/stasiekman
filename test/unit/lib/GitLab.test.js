@@ -71,7 +71,7 @@ describe('GitLab interface', () => {
   test('throws error if no personal access token or OAuth token is provided', () => {
     jest.spyOn(config, 'get').mockImplementation(() => null)
 
-    expect(() => new GitLab({})).toThrowError('Require an `oauthToken` or `token` option')
+    expect(() => new GitLab({})).toThrow('Require an `oauthToken` or `token` option')
   })
 
   describe('readFile', () => {
