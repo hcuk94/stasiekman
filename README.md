@@ -48,6 +48,8 @@ For the plain Node process, restrict access to the listening port using host net
 - v3 supports `POST /v3/entry/{service}/{owner}/{repository}/{branch}/{property}`, where service is `github` or `gitlab`.
 - Site config remains `staticman.yml` (see `staticman.sample.yml`). Existing moderation, formatting, path templates, transforms and spam filters are retained subject to release-specific tests. Submitted comments already committed in your repository are not changed.
 - A GitHub moderation webhook must use a per-instance shared secret and SHA-256 signatures; processing is disabled without `GITHUB_WEBHOOK_SECRET`. See [migration notes](docs/modernization.md).
+- Moderation branch recovery deletes only an operation-owned generated branch after a definite upstream rejection and a review lookup that confirms no associated review. Ambiguous outcomes (such as transport timeouts) or unverifiable cleanup retain the branch for operator reconciliation.
+- Notification redeliveries are deduplicated in a bounded process-local cache (up to 24 hours); retries after successful mail can retry cleanup without repeating the mail within that window. Restarts, cache eviction, multiple replicas and ambiguous mail-provider acknowledgements do not have durable exactly-once delivery guarantees.
 
 For a migration, keep the old deployment and keys available, deploy the release to an isolated address, use a test repository/staging branch, verify a valid submission produces the intended data file and authentication, spam rejection, failure handling, and moderation work; then update your reverse proxy or form endpoint. Never test against production with an unverified build.
 
