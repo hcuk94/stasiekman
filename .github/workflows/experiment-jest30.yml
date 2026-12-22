@@ -1,16 +1,12 @@
-name: Isolated Jest 30 ESM dependency experiment (DO NOT MERGE)
+name: Isolated public lockfile regeneration (DO NOT MERGE)
 on:
   pull_request:
     branches: [master]
 permissions:
   contents: read
 jobs:
-  compatibility:
+  generate-lock:
     if: github.head_ref == 'experiment/jest30-esm-dependencies'
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [jest-only, uuid14, markdown3, both]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -20,69 +16,50 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.24.0'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Install temporary versions without saving manifest or lockfile
-        env:
-          VARIANT: ${{ matrix.variant }}
+      - name: Generate public dependency lock without scripts
         shell: bash
         run: |
           set -eu
-          case "$VARIANT" in
-            jest-only) extras=() ;;
-            uuid14) extras=(uuid@14.0.3) ;;
-            markdown3) extras=(markdown-table@3.1.0) ;;
-            both) extras=(uuid@14.0.3 markdown-table@3.1.0) ;;
-            *) exit 1 ;;
-          esac
-          npm install --no-save --ignore-scripts --no-audit --no-fund jest@30.5.0 "${extras[@]}"
-          node --version
+          npm install --package-lock-only --save-dev --save-exact --ignore-scripts --no-audit --no-fund jest@30.5.0
+          npm install --package-lock-only --save-exact --ignore-scripts --no-audit --no-fund uuid@14.0.3 markdown-table@3.1.0
           node <<'NODE'
           const fs = require('node:fs')
           const assert = require('node:assert/strict')
-          const version = name => JSON.parse(fs.readFileSync('node_modules/' + name + '/package.json', 'utf8')).version
-          const expected = {
-            jest: '30.5.0',
-            uuid: ['uuid14', 'both'].includes(process.env.VARIANT) ? '14.0.3' : '11.1.1',
-            'markdown-table': ['markdown3', 'both'].includes(process.env.VARIANT) ? '3.1.0' : '1.1.3'
+          const p = JSON.parse(fs.readFileSync('package.json'))
+          const lock = JSON.parse(fs.readFileSync('package-lock.json'))
+          assert.equal(p.version, '0.1.0')
+          assert.equal(p.private, true)
+          assert.equal(p.devDependencies.jest, '30.5.0')
+          assert.equal(p.dependencies.uuid, '14.0.3')
+          assert.equal(p.dependencies['markdown-table'], '3.1.0')
+          assert.equal(lock.packages['node_modules/jest'].version, '30.5.0')
+          assert.equal(lock.packages['node_modules/uuid'].version, '14.0.3')
+          assert.equal(lock.packages['node_modules/markdown-table'].version, '3.1.0')
+          for (const x of Object.values(lock.packages)) {
+            if (x.resolved) {
+              const u = new URL(x.resolved)
+              assert.equal(u.protocol, 'https:')
+              assert.equal(u.hostname, 'registry.npmjs.org')
+              assert.equal(u.username, '')
+              assert.equal(u.password, '')
+              assert.equal(u.search, '')
+            }
           }
-          for (const [name, target] of Object.entries(expected)) {
-            console.log(name + ': ' + version(name))
-            assert.equal(version(name), target)
-          }
+          p.scripts.test = 'standard && node --experimental-vm-modules ./node_modules/jest/bin/jest.js'
+          p.scripts['test-dev'] = 'TEST_DEV=true node --experimental-vm-modules ./node_modules/jest/bin/jest.js --watch'
+          fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n')
           NODE
-          git diff --exit-code -- package.json package-lock.json
-      - name: Temporarily adapt markdown-table named export and verify native CommonJS imports
-        env:
-          VARIANT: ${{ matrix.variant }}
+      - name: Verify lock-only install
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Emit only bounded public manifest and lockfile
         shell: bash
         run: |
           set -eu
-          case "$VARIANT" in
-            markdown3|both)
-              for file in lib/Staticman.js test/helpers/index.js; do
-                grep -F "const markdownTable = require('markdown-table')" "$file"
-                sed -i "s/const markdownTable = require('markdown-table')/const { markdownTable } = require('markdown-table')/" "$file"
-              done
-              ;;
-          esac
-          node <<'NODE'
-          const assert = require('node:assert/strict')
-          const { v1 } = require('uuid')
-          const a = v1()
-          const b = v1()
-          const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-1[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-          assert.match(a, pattern)
-          assert.match(b, pattern)
-          assert.notEqual(a, b)
-          const tableModule = require('markdown-table')
-          const markdownTable = typeof tableModule === 'function' ? tableModule : tableModule.markdownTable
-          assert.equal(markdownTable([['Field', 'Content'], ['a', 'foo'], ['b', 'bar']]), '| Field | Content |\n| ----- | ------- |\n| a     | foo     |\n| b     | bar     |')
-          console.log('Native CommonJS dependency imports pass')
-          NODE
-      - name: Adapt the removed Jest matcher alias in the test only
-        run: |
-          grep -n 'toThrowError' test/unit/lib/GitLab.test.js
-          sed -i 's/\.toThrowError(/.toThrow(/g' test/unit/lib/GitLab.test.js
-      - run: ./node_modules/.bin/standard
-      - name: Full suite using Jest native ESM bridge
-        run: node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand
+          for file in package.json package-lock.json; do
+            size="$(wc -c < "$file")"
+            test "$size" -gt 0
+            test "$size" -lt 650000
+            echo "PUBLIC_BEGIN:$file:$size:$(sha256sum "$file" | cut -d' ' -f1)"
+            base64 -w 512 "$file" | sed 's/^/B64:/'
+            echo "PUBLIC_END:$file"
+          done
