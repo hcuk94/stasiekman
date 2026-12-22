@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Update UUID and Markdown table generation with CommonJS runtime smoke tests and a narrowly scoped Jest 29 ESM transform. Keep the development and production dependency audits clean.
+- Protect existing YAML parsing and generated slug behavior with compatibility fixtures before major-format upgrades.
+
 ## v0.1.1 (security and maintenance, GitHub App scope)
 
 - Restrict form redirects and notification links to explicit approved site destinations; return normal JSON responses when a destination is missing or unapproved. Escape rendered notification/preview markup and persist only the minimum necessary moderation notification metadata.
