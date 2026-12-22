@@ -9,6 +9,8 @@
 - Replace reCAPTCHA verification with a bounded, fail-closed HTTPS adapter; handle Mailgun duplicate membership versus provider failures; reconcile owned orphan branches after definite provider rejection when no review exists. Deduplicate moderation notifications within a process, including repository, pull request, closure time and merge state; skip mail for stale closure events. Persistent deduplication across restarts or replicas remains outstanding (see [notification idempotency design](docs/notification-idempotency.md)).
 - Update UUID and markdown-table and adopt Jest 30's Node 24 ESM test bridge, preserving the CommonJS application and UUID v1 format. Add regression fixtures for existing YAML configuration and slug generation behavior; keep js-yaml and slug at their current compatible versions pending unchanged compatibility fixture results or an explicit, opt-in migration/deprecation.
 
+- Pin the official checkout and setup-node v7 Actions releases in CI, and refresh the development front-matter parser.
+
 These changes are development work only; the v0.1.0 release is unchanged. GitLab, external OAuth, Mailgun and legacy token/v1 modes remain experimental and require provider validation before production use.
 
 ## v0.1.0 (stable, GitHub App scope)
