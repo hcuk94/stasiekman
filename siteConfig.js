@@ -10,7 +10,7 @@ const schema = {
     default: []
   },
   allowedOrigins: {
-    doc: 'When nonempty, restrict supplied browser Origin to exact listed hostnames, hosts with ports, or full HTTP(S) origins. Requests without an Origin retain native-client compatibility.',
+    doc: 'When nonempty, restrict supplied browser Origin to exact listed hostnames, hosts with ports, or full HTTP(S) origins. Requests without an Origin retain native-client compatibility. Submission redirects and notification links require an explicitly listed site destination; use full origins for non-default ports and non-local HTTP.',
     docExample: 'allowedOrigins: ["localhost", "eduardoboucas.com"]',
     default: [],
     format: Array
