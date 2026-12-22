@@ -450,8 +450,7 @@ describe('Staticman interface', () => {
       ['3', 'githubAuth.required', 'AUTH_TOKEN_MISSING']
     ])('v%s cannot bypass %s', async (version, flag, expected) => {
       const Staticman = require('./../../../lib/Staticman')
-      const staticman = await new Staticman(mockParameters)
-      staticman.parameters.version = version
+      const staticman = await new Staticman({ ...mockParameters, version })
       staticman.options = {}
       mockConfig.set('auth.required', false)
       mockConfig.set('githubAuth.required', false)
@@ -463,6 +462,7 @@ describe('Staticman interface', () => {
 
   describe('authentication ', () => {
     beforeEach(() => {
+      mockParameters.version = '3'
       mockConfig.set('auth.required', true)
     })
 
