@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.1.1 (security and maintenance, GitHub App scope)
+
+- Restrict form redirects and notification links to explicit approved site destinations; return normal JSON responses when a destination is missing or unapproved. Escape rendered notification/preview markup and persist only the minimum necessary moderation notification metadata.
+- Operators who used earlier authenticated moderated-notification configurations should review historical PR metadata, revoke affected credentials and remove any sensitive persisted metadata. Notification and external OAuth integrations remain experimental.
+- Validate entries consistently (required null/empty fields, undeclared fields), preserve preview formatting and avoid same-timestamp collision in the sample filename.
+- Harden provider error handling, nullable review data, identity normalization, branch recovery and reCAPTCHA verification. Bound notification retries and suppress duplicate deliveries within a single process; durable cross-restart/multi-replica deduplication remains unsupported.
+- Upgrade CI actions and the test-only front-matter dependency; keep Node.js 24 LTS and existing runtime dependency behavior.
+- Public automated regression tests, Docker build and production npm audit pass, plus isolated real GitHub App direct and moderated workflows with exact cleanup. Validate your own public ingress, Akismet and site configuration as before. No npm or container registry publication.
+
 ## v0.1.0 (stable, GitHub App scope)
 
 - First stable release for anonymous GitHub App v2/v3 direct submissions and moderated pull requests with signed callbacks.
