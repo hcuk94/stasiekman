@@ -40,7 +40,7 @@ npm ci --omit=dev --ignore-scripts
 NODE_ENV=production npm start
 ```
 
-For the plain Node process, restrict access to the listening port using host networking/firewall configuration. In every deployment, configure your reverse proxy to terminate TLS, cap request sizes, rate-limit abuse and forward only intended requests. Do not assume CORS or an API key alone prevents abuse; enable comment moderation or anti-spam where appropriate. Keep upstream credentials separate from encryption and webhook credentials.
+For the plain Node process, restrict access to the listening port using host networking/firewall configuration. In every deployment, configure your reverse proxy to terminate TLS, cap request sizes, rate-limit abuse and forward only intended requests. Set `ALLOWED_ORIGINS` (or `allowedOrigins`) to a comma-separated list of exact scheme/host/port origins, for example `https://example.org,https://staging.example.org`, to reject other browser origins. The default `*` preserves legacy cross-origin behavior; origin-less native requests are still accepted, so CORS is not authentication. Set `TRUST_PROXY` (or `trustProxy`) to only the IPs/subnets of your actual trusted reverse proxies if you need forwarded client IPs for rate limiting and Akismet. Leave unset for direct connections; do not trust arbitrary forwarding headers. Enable comment moderation or anti-spam where appropriate. Keep upstream credentials separate from encryption and webhook credentials.
 
 ## Existing sites and API compatibility
 

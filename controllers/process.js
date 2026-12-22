@@ -98,13 +98,12 @@ function sendResponse (res, data) {
       payload.data = error.data
     }
 
-    if (error) {
-      payload.rawError = error
-    }
+    payload.rawError = { errorCode }
 
     payload.errorCode = errorCode
   } else if (error) {
-    payload.rawError = data.err.toString()
+    payload.errorCode = 'REQUEST_FAILED'
+    payload.rawError = 'Request failed'
   } else {
     payload.fields = data.fields
   }
@@ -113,10 +112,16 @@ function sendResponse (res, data) {
 }
 
 module.exports = async (req, res, next) => {
+  const fields = req.query.fields || req.body.fields
+  const options = req.query.options || req.body.options || {}
+  const isObject = value => value && typeof value === 'object' && !Array.isArray(value)
+  if (!isObject(fields) || !isObject(options)) {
+    return res.status(400).send({ success: false, errorCode: 'INVALID_REQUEST' })
+  }
   const staticman = await new Staticman(req.params)
 
   staticman.setConfigPath()
-  staticman.setIp(req.headers['x-forwarded-for'] || req.connection.remoteAddress)
+  staticman.setIp(req.ip || req.connection.remoteAddress)
   staticman.setUserAgent(req.headers['user-agent'])
 
   return checkRecaptcha(staticman, req)

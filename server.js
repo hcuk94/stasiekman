@@ -5,6 +5,10 @@ const { rateLimit } = require('express-rate-limit')
 const { createHmac, timingSafeEqual } = require('crypto')
 const objectPath = require('object-path')
 
+const asyncRoute = handler => (req, res, next) => {
+  Promise.resolve().then(() => handler(req, res, next)).catch(next)
+}
+
 class StaticmanAPI {
   constructor () {
     this.controllers = {
@@ -17,6 +21,8 @@ class StaticmanAPI {
     }
 
     this.server = express()
+    const trustProxy = config.get('trustProxy')
+    if (trustProxy) this.server.set('trust proxy', trustProxy.split(',').map(value => value.trim()))
     this.initialiseWebhookHandler()
     this.server.use(bodyParser.json())
     this.server.use(bodyParser.urlencoded({
@@ -27,6 +33,11 @@ class StaticmanAPI {
     this.initialiseCORS()
     this.initialiseBruteforceProtection()
     this.initialiseRoutes()
+    this.server.use((err, req, res, next) => {
+      if (res.headersSent) return next(err)
+      const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 500
+      res.status(status).send({ success: false, errorCode: status === 500 ? 'REQUEST_FAILED' : 'INVALID_REQUEST' })
+    })
   }
 
   initialiseBruteforceProtection () {
@@ -42,10 +53,21 @@ class StaticmanAPI {
   }
 
   initialiseCORS () {
+    const origins = config.get('allowedOrigins').split(',').map(value => value.trim())
     this.server.use((req, res, next) => {
-      res.header('Access-Control-Allow-Origin', '*')
+      const origin = req.get('Origin')
+      if (origins.includes('*')) {
+        res.header('Access-Control-Allow-Origin', '*')
+      } else {
+        res.vary('Origin')
+        if (origin && !origins.includes(origin)) {
+          return res.status(403).send({ success: false, errorCode: 'ORIGIN_NOT_ALLOWED' })
+        }
+        if (origin) res.header('Access-Control-Allow-Origin', origin)
+      }
       res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept')
-
+      res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+      if (req.method === 'OPTIONS' && req.get('Access-Control-Request-Method')) return res.sendStatus(204)
       next()
     })
   }
@@ -56,7 +78,7 @@ class StaticmanAPI {
       '/v:version/connect/:username/:repository',
       this.bruteforce.prevent,
       this.requireApiVersion([1, 2]),
-      this.controllers.connect
+      asyncRoute(this.controllers.connect)
     )
 
     // Route: process
@@ -65,7 +87,7 @@ class StaticmanAPI {
       this.bruteforce.prevent,
       this.requireApiVersion([1, 2]),
       this.requireParams(['fields']),
-      this.controllers.process
+      asyncRoute(this.controllers.process)
     )
 
     this.server.post(
@@ -73,7 +95,7 @@ class StaticmanAPI {
       this.bruteforce.prevent,
       this.requireApiVersion([2]),
       this.requireParams(['fields']),
-      this.controllers.process
+      asyncRoute(this.controllers.process)
     )
 
     this.server.post(
@@ -82,7 +104,7 @@ class StaticmanAPI {
       this.requireApiVersion([3]),
       this.requireService(['github', 'gitlab']),
       this.requireParams(['fields']),
-      this.controllers.process
+      asyncRoute(this.controllers.process)
     )
 
     // Route: encrypt
@@ -90,7 +112,7 @@ class StaticmanAPI {
       '/v:version/encrypt/:text',
       this.bruteforce.prevent,
       this.requireApiVersion([2, 3]),
-      this.controllers.encrypt
+      asyncRoute(this.controllers.encrypt)
     )
 
     // Route: oauth
@@ -99,13 +121,13 @@ class StaticmanAPI {
       this.bruteforce.prevent,
       this.requireApiVersion([2, 3]),
       this.requireService(['github', 'gitlab']),
-      this.controllers.auth
+      asyncRoute(this.controllers.auth)
     )
 
     // Route: root
     this.server.get(
       '/',
-      this.controllers.home
+      asyncRoute(this.controllers.home)
     )
   }
 

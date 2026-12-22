@@ -53,13 +53,11 @@ module.exports = async (req, res) => {
         })
     })
     .catch((err) => {
-      console.log('ERR:', err)
-
-      const statusCode = err.statusCode || 401
+      const statusCode = Number.isInteger(err.statusCode) && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 401
 
       res.status(statusCode).send({
         statusCode,
-        message: err.message
+        message: 'Authentication failed'
       })
     })
 }

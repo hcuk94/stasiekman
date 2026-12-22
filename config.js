@@ -118,6 +118,19 @@ const schema = {
     nullable: true,
     env: 'GITLAB_TOKEN'
   },
+  allowedOrigins: {
+    doc: 'Comma-separated exact HTTP(S) origins permitted by browser CORS; * preserves legacy behaviour.',
+    format: String,
+    default: '*',
+    env: 'ALLOWED_ORIGINS'
+  },
+  trustProxy: {
+    doc: 'Explicit trusted reverse-proxy IP addresses or subnets, comma separated. Unset disables forwarding-header trust.',
+    format: String,
+    default: null,
+    nullable: true,
+    env: 'TRUST_PROXY'
+  },
   port: {
     doc: 'The port to bind the application to.',
     format: 'port',
@@ -148,6 +161,21 @@ const fileName = path.join(__dirname, 'config.' + config.get('env') + '.json')
 try {
   if (fs.existsSync(fileName)) config.loadFile(fileName)
   config.validate({ allowed: 'strict' })
+  const origins = config.get('allowedOrigins').split(',').map(s => s.trim())
+  if (origins[0] !== '*' || origins.length !== 1) {
+    if (!origins.every(origin => {
+      try {
+        const url = new URL(origin)
+        return ['https:', 'http:'].includes(url.protocol) && url.origin === origin
+      } catch (err) {
+        return false
+      }
+    })) throw new Error('Invalid allowed origins')
+  }
+  const proxy = config.get('trustProxy')
+  if (proxy && !proxy.split(',').every(value => /^(?:[a-f0-9:.]+(?:\/\d{1,3})?|loopback|linklocal|uniquelocal)$/i.test(value.trim()))) {
+    throw new Error('Invalid trusted proxy configuration')
+  }
 } catch (err) {
   // Configuration errors may include secret values; never echo them.
   throw new Error('Invalid Stasiekman configuration')
