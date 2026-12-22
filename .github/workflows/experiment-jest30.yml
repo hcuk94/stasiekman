@@ -1,4 +1,4 @@
-name: Dev-inclusive audit of exact maintenance candidate (DO NOT MERGE)
+name: Compare dev-inclusive audits of exact public locks (DO NOT MERGE)
 on:
   pull_request:
     branches: [master]
@@ -7,21 +7,31 @@ permissions:
 jobs:
   dev-audit:
     if: github.head_ref == 'experiment/jest30-esm-dependencies'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: baseline
+            ref: '98ce554220ba51f5ed2f53b8ecd2508d90cf4508'
+          - label: candidate
+            ref: '1879072fe276ae081ede09f17bb3588c4a290567'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: '9464eb48cbf9bb6c246091fb97fd57c300d939fc'
+          ref: ${{ matrix.ref }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.24.0'
       - name: Audit exact public lock including development dependencies
+        env:
+          EXPECTED_REF: ${{ matrix.ref }}
         shell: bash
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = '9464eb48cbf9bb6c246091fb97fd57c300d939fc'
+          test "$(git rev-parse HEAD)" = "$EXPECTED_REF"
           npm_status=0
           npm audit --json > audit.json || npm_status=$?
           node <<'NODE'
@@ -35,5 +45,7 @@ jobs:
             counts[k] = audit.metadata.vulnerabilities[k]
           }
           console.log('DEV_AUDIT_COUNTS:' + JSON.stringify(counts))
+          const publicAdvisories = Object.fromEntries(Object.entries(audit.vulnerabilities || {}).map(([name, v]) => [name, { severity: v.severity, via: v.via.map(a => typeof a === 'string' ? a : { title: a.title, source: a.source, url: a.url, severity: a.severity }) }]))
+          console.log('DEV_AUDIT_PUBLIC_ADVISORIES:' + JSON.stringify(publicAdvisories))
           NODE
           echo "Audit exit status: $npm_status"
