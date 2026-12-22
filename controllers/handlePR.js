@@ -56,6 +56,11 @@ async function processDelivery (data, entry) {
       return null
     }
 
+    // An unmerged-close event can arrive after a later reopening and merge.
+    // Do not send or clean up for that obsolete closure: its real merged
+    // event has its own delivery identity.
+    if (review.state === 'merged' && data.pull_request && data.pull_request.merged === false) return null
+
     if (review.state === 'merged' && !entry.notified) {
       const bodyMatch = review.body.match(/(?:.*?)<!--staticman_notification:(.+?)-->(?:.*?)/i)
 
