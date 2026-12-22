@@ -18,7 +18,8 @@ beforeEach(() => {
 describe('Notification interface', () => {
   const mockData = {
     data: {
-      siteName: 'Eduardo\'s blog'
+      siteName: 'Eduardo\'s blog',
+      allowedOrigins: ['eduardoboucas.com']
     },
     fields: {
       name: 'Eduardo Bouças',
@@ -33,7 +34,7 @@ describe('Notification interface', () => {
     const notification = new Notification(mockMailAgent)
     const message = notification._buildMessage(mockData.fields, mockData.options, mockData.data)
 
-    expect(message.includes(mockData.data.siteName)).toBe(true)
+    expect(message.includes('Eduardo&#39;s blog')).toBe(true)
     expect(message.includes(mockData.options.origin)).toBe(true)
   })
 
@@ -57,4 +58,27 @@ describe('Notification interface', () => {
       html: message
     })
   })
+})
+
+
+test.each([
+  'https://unlisted.example.invalid/article',
+  'https://eduardoboucas.com.invalid/article',
+  'https://eduardoboucas.com/"quoted',
+  '//eduardoboucas.com/article',
+  'javascript:invalid'
+])('omits a notification link outside the approved destination policy', origin => {
+  const html = new Notification(mockMailAgent)._buildMessage({}, { origin }, {
+    siteName: 'Blog & <News>', allowedOrigins: ['eduardoboucas.com']
+  })
+  expect(html).not.toContain('Click here</a> to see it')
+  expect(html).toContain('Blog &amp; &lt;News&gt;')
+  expect(html).toContain('%mailing_list_unsubscribe_url%')
+})
+
+test('escapes ampersands in safe links and omits links without configured destinations', () => {
+  const notification = new Notification(mockMailAgent)
+  const options = { origin: 'https://eduardoboucas.com/article?x=1&y=2' }
+  expect(notification._buildMessage({}, options, { allowedOrigins: ['eduardoboucas.com'] })).toContain('href="https://eduardoboucas.com/article?x=1&amp;y=2"')
+  expect(notification._buildMessage({}, options, {})).not.toContain('Click here</a> to see it')
 })
