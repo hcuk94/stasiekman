@@ -1,0 +1,47 @@
+name: Compatibility probe (never merge)
+on:
+  pull_request:
+    branches: [maintenance/uuid14-markdown3-jest29]
+permissions:
+  contents: read
+jobs:
+  compare-serializers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Install exact public versions in a disposable directory
+        run: npm install --prefix "$RUNNER_TEMP/format-probe" --save-exact --ignore-scripts --no-audit --no-fund yaml4@npm:js-yaml@4.3.3 yaml5@npm:js-yaml@5.6.1 slugold@npm:slug@0.9.4 slugnew@npm:slug@12.0.1
+      - name: Compare legacy outputs and compatibility switches
+        run: |
+          node - <<'NODE'
+          const {createRequire} = require('node:module')
+          const path = require('node:path')
+          const r = createRequire(path.join(process.env.RUNNER_TEMP, 'format-probe', 'package.json'))
+          const oldYaml = r('yaml4')
+          const newYaml = r('yaml5')
+          const oldSlug = r('slugold')
+          const newSlug = r('slugnew').default || r('slugnew')
+          const sources = {
+            merge: 'default: &default {name: original}\ncomments: {<<: *default, moderation: false}',
+            scalars: 'date: 2026-12-22\nyesWord: yes\nonWord: on\nnumber: 010\noctal: 0o10\nunderscored: 1_000\nenabled: TRUE',
+            flow: 'requiredFields: [name,\n email\n]\n',
+            tagged: 'bytes: !!binary SGVsbG8=\nnames: !!set\n  name: null\n',
+            empty: ''
+          }
+          function result(fn) {
+            try { return {output: fn()} } catch (error) { return {error: error.message} }
+          }
+          for (const [name, source] of Object.entries(sources)) {
+            console.log(JSON.stringify({
+              name, old: result(() => oldYaml.load(source)),
+              newDefault: result(() => newYaml.load(source)),
+              newLegacy: result(() => newYaml.load(source, {schema:newYaml.YAML11_SCHEMA})),
+              newExplicitTags: result(() => newYaml.load(source, {schema:newYaml.CORE_SCHEMA.withTags(newYaml.mergeTag,newYaml.timestampTag,newYaml.binaryTag,newYaml.setTag)}))
+            }, (_key, value) => value instanceof Set ? {set:[...value]} : ArrayBuffer.isView(value) ? [...value] : value))
+          }
+          for (const title of ['Hello World!', 'FOO_BAR & baz', 'Some Title ♥', 'Café café', 'straße', '東京 日本語', '   ', 'I © & ™!', 'x_y-z', 'æ ø å']) {
+            console.log(JSON.stringify({title, old: oldSlug(title).toLowerCase(), newDefault: newSlug(title), newCompatibility: newSlug(title, {fallback:false, charmap:{...newSlug.charmap,'♥':'love','&':'and','_':'_'}})}))
+          }
+          NODE
