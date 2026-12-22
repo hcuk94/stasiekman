@@ -132,7 +132,7 @@ describe('Auth controller', () => {
       await auth(reqWithQuery, res)
       expect(res.status.mock.calls[0][0]).toBe(401)
       expect(res.send.mock.calls[0][0].statusCode).toBe(401)
-      expect(res.send.mock.calls[0][0].message).toContain('OAuth token request failed')
+      expect(res.send.mock.calls[0][0].message).toBe('Authentication failed')
     })
 
     test('returns a 401 response when an incorrect access token is used for the GitHub API', async () => {
@@ -175,7 +175,7 @@ describe('Auth controller', () => {
       await auth(reqWithQuery, res)
       expect(res.status.mock.calls[0][0]).toBe(401)
       expect(res.send.mock.calls[0][0].statusCode).toBe(401)
-      expect(res.send.mock.calls[0][0].message).toContain('Unauthorized')
+      expect(res.send.mock.calls[0][0].message).toBe('Authentication failed')
     })
   })
 
@@ -256,7 +256,7 @@ describe('Auth controller', () => {
       return auth(reqWithQuery, res).then(result => {
         expect(res.status.mock.calls[0][0]).toBe(401)
         expect(res.send.mock.calls[0][0].statusCode).toBe(401)
-        expect(res.send.mock.calls[0][0].message).toContain('OAuth token request failed')
+        expect(res.send.mock.calls[0][0].message).toBe('Authentication failed')
       })
     })
 
@@ -300,7 +300,7 @@ describe('Auth controller', () => {
       return auth(reqWithQuery, res).then(result => {
         expect(res.status.mock.calls[0][0]).toBe(401)
         expect(res.send.mock.calls[0][0].statusCode).toBe(401)
-        expect(res.send.mock.calls[0][0].message).toContain('401 Unauthorized')
+        expect(res.send.mock.calls[0][0].message).toBe('Authentication failed')
       })
     })
   })

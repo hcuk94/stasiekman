@@ -66,6 +66,22 @@ describe('HandlePR controller', () => {
     expect(response).toBe(null)
   })
 
+
+  test('rejects a notification payload targeting another repository', async () => {
+    const pr = {
+      number: 123,
+      repository: { name: req.params.repository, owner: { login: req.params.username } }
+    }
+    const mockReview = new Review('New comment', sampleData.prBody1, 'merged', 'staticman_test', 'master')
+    const mockGetReview = jest.fn().mockResolvedValue(mockReview)
+    const mockDeleteBranch = jest.fn()
+    jest.mock('../../../lib/GitHub', () => jest.fn().mockImplementation(() => ({ getReview: mockGetReview, deleteBranch: mockDeleteBranch })))
+    const handlePR = require('./../../../controllers/handlePR')
+    await expect(handlePR(req.params.repository, pr)).resolves.toBe(null)
+    expect(mockProcessMergeFn).not.toHaveBeenCalled()
+    expect(mockDeleteBranch).not.toHaveBeenCalled()
+  })
+
   describe('processes notifications if the pull request has been merged', () => {
     test('do nothing if PR body doesn\'t match template', async () => {
       const pr = {
@@ -112,7 +128,7 @@ describe('HandlePR controller', () => {
       const pr = {
         number: 123,
         title: 'Add Staticman data',
-        body: sampleData.prBody1,
+        body: sampleData.prBody1.replace('eduardoboucas.github.io', req.params.repository).replace('eduardoboucas","repository', req.params.username + '","repository'),
         head: {
           ref: 'staticman_1234567'
         },
@@ -144,9 +160,7 @@ describe('HandlePR controller', () => {
 
       const errorMessage = 'some error'
 
-      mockProcessMergeFn = jest.fn(() => {
-        throw errorMessage
-      })
+      mockProcessMergeFn = jest.fn().mockRejectedValue(errorMessage)
 
       const handlePR = require('./../../../controllers/handlePR')
 
@@ -167,7 +181,7 @@ describe('HandlePR controller', () => {
       const pr = {
         number: 123,
         title: 'Add Staticman data',
-        body: sampleData.prBody1,
+        body: sampleData.prBody1.replace('eduardoboucas.github.io', req.params.repository).replace('eduardoboucas","repository', req.params.username + '","repository'),
         head: {
           ref: 'staticman_1234567'
         },

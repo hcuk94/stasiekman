@@ -2,5 +2,7 @@
   "githubToken": null,
   "gitlabToken": null,
   "rsaPrivateKey": "-----BEGIN RSA PRIVATE KEY-----\nREPLACE_WITH_YOUR_GENERATED_PRIVATE_KEY\n-----END RSA PRIVATE KEY-----",
+  "allowedOrigins": "*",
+  "trustProxy": null,
   "port": 3000
 }
