@@ -7,7 +7,7 @@
     "start": "node index.js",
     "test": "standard && jest",
     "test-dev": "TEST_DEV=true jest --watch",
-    "debug": "nodemon --inspect index.js"
+    "debug": "node --watch --inspect index.js"
   },
   "engines": {
     "node": "^24.0.0",
@@ -24,16 +24,11 @@
   },
   "homepage": "https://github.com/hcuk94/stasiekman#readme",
   "dependencies": {
-    "@octokit/app": "^4.1.0",
-    "@octokit/request": "^5.3.1",
-    "@octokit/rest": "^16.35.0",
     "body-parser": "^1.20.3",
     "convict": "^6.2.5",
     "express": "^4.22.1",
-    "express-github-webhook": "^1.0.5",
     "express-rate-limit": "^8.0.0",
     "express-recaptcha": "^2.1.0",
-    "gitlab": "^3.5.1",
     "js-yaml": "^4.1.1",
     "mailgun.js": "^14.1.2",
     "markdown-table": "^1.0.0",
@@ -42,7 +37,9 @@
     "node-rsa": "^0.4.2",
     "object-path": "^0.11.8",
     "slug": "^0.9.3",
-    "uuid": "^11.1.0"
+    "uuid": "^11.1.0",
+    "axios": "^1.20.0",
+    "jsonwebtoken": "^9.0.3"
   },
   "devDependencies": {
     "front-matter": "^2.1.2",
@@ -50,9 +47,7 @@
     "jest": "^29.7.0",
     "lodash": "^4.17.21",
     "nock": "^11.7.0",
-    "nodemon": "^3.1.14",
-    "request-promise": "^4.2.2",
-    "standard": "^10.0.2"
+    "standard": "^17.1.2"
   },
   "jest": {
     "collectCoverage": true,

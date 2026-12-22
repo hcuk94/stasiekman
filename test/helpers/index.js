@@ -4,7 +4,7 @@ const config = require('./../../config')
 const objectPath = require('object-path')
 const markdownTable = require('markdown-table')
 const NodeRSA = require('node-rsa')
-const request = require('request-promise')
+const axios = require('axios')
 const sampleData = require('./sampleData')
 const SiteConfig = require('./../../siteConfig')
 const yaml = require('js-yaml')
@@ -114,12 +114,20 @@ module.exports.getUserAgent = () => {
   return 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_12_4) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.36'
 }
 
-module.exports.wrappedRequest = options => {
-  const newOptions = typeof options === 'string'
-    ? `http://localhost:${config.get('port')}${options}`
-    : Object.assign({}, options, {
-      uri: `http://localhost:${config.get('port')}${options.uri}`
-    })
-
-  return request(newOptions)
+module.exports.wrappedRequest = async options => {
+  const input = typeof options === 'string' ? { uri: options } : options
+  const response = await axios.request({
+    url: `http://localhost:${config.get('port')}${input.uri}`,
+    method: input.method || 'GET',
+    data: input.body,
+    headers: input.headers,
+    transformResponse: [data => data],
+    validateStatus: () => true,
+    maxRedirects: 0,
+    proxy: false
+  })
+  if (response.status < 200 || response.status >= 300) {
+    throw { statusCode: response.status, error: response.data, response: { body: response.data } }
+  }
+  return response.data
 }

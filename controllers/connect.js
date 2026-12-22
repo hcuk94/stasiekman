@@ -28,6 +28,7 @@ module.exports = async (req, res) => {
 
         return true
       }
+      return false
     })
 
     if (!invitation) {
@@ -38,7 +39,7 @@ module.exports = async (req, res) => {
       invitation_id: invitationId
     }).then(response => {
       res.send('OK!')
-    }).catch(err => { // eslint-disable-line handle-callback-err
+    }).catch(() => {
       res.status(500).send('Error')
     })
   })

@@ -1,13 +1,9 @@
-# Contributing
+# Contributing to Stasiekman
 
-Your contributions to Staticman are more than welcome! Here are a few things to keep in mind:
+This MIT-licensed fork builds on Staticman by Eduardo Bouças and its contributors. Keep the upstream attribution intact. Contributions, tests and documentation are welcome.
 
-1. The codebase adheres to the [StandardJS](https://standardjs.com/) style guide and code will be validated against it by the CI tool. Please take a moment to familiarise yourself with the basic rules before writing any code.
-
-1. Staticman uses [Jest](https://facebook.github.io/jest/) for unit and acceptance tests. You can run the suite with `npm test`. Make sure existing tests are passing and, if you're adding a new feature, make sure it comes with a set of new tests.
-
-1. Staticman is [Eduardo's](https://eduardoboucas.com) side project. It doesn't generate any revenue whatsoever and takes a fair amount of time to maintain/update. Whilst your idea for a new feature is probably awesome, please don't be upset if you're told that we won't be accepting it because we can't commit to maintaining it. By keeping the project small and focused we reduce the burden of its maintenance. Please open an issue for discussion before sending a pull request.
-
-1. All pull requests should be sent against the `dev` branch, not `master`.
-
-1. Any pull requests merged to `dev` will automatically be merged to the preview instance, running at `https://dev.staticman.net`. This works as our QA environment to ensure features work as expected before releasing them to the public API.
+- Open an issue for significant changes; do not post credentials or vulnerability details publicly. See SECURITY.md for private reporting.
+- Branch from `master`; submit a pull request with tests and explain compatibility or migration impacts.
+- Use Node.js 24 LTS, `npm ci --ignore-scripts`, `npm test -- --runInBand`, and `npm audit --omit=dev`. Prefer small, focused patches, and do not add unnecessary dependencies.
+- Test with mock APIs and synthetic data or your own disposable test repository; never use production credentials in CI.
+- CI must pass relevant tests, container build and the runtime security gate before a supported release is made. Do not publish a release or imply compatibility for an unverified provider workflow.

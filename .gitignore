@@ -8,4 +8,6 @@ config.*.json
 !config.example.json
 coverage/
 node_modules/
-staticman_key
+staticman_key.env
+*.pem
+*.key

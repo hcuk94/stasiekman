@@ -6,4 +6,4 @@ The deprecated Universal Analytics (UA) integration has been retired. Existing `
 
 The Docker image runs as the unprivileged `node` user and excludes dotenv/config/private-key material. Supply runtime configuration via environment variables or read-only mounted, operator-managed files. No dependency installation occurs at startup.
 
-Remaining work includes migrating GitHub/GitLab client and Mailgun dependencies, reviewing public entry and webhook auth boundaries, preserving API compatibility, and demonstrating sandbox/staging end-to-end writes before a release.
+GitHub and GitLab requests now use bounded HTTPS REST clients, and GitHub App installation tokens are restricted to the current repository. Mailgun notification support uses the maintained SDK. For GitHub webhooks, set `GITHUB_WEBHOOK_SECRET` to the shared webhook secret; webhook processing is disabled without it. Only valid SHA-256 signed payloads are processed. Remaining work includes reviewing public entry boundaries, preserving API compatibility, and demonstrating sandbox/staging end-to-end writes before a release.

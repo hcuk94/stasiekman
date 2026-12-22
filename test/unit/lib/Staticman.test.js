@@ -1012,6 +1012,21 @@ describe('Staticman interface', () => {
       expect(filePath1).toBe(filePath2)
     })
 
+    test('rejects unsafe data file paths while preserving valid nested paths', async () => {
+      const Staticman = require('../../../lib/Staticman')
+      const staticman = await new Staticman(mockParameters)
+      mockConfig.set('filename', 'comment')
+      mockConfig.set('format', 'yaml')
+      mockConfig.set('path', '_data/comments/{options.slug}')
+      staticman.siteConfig = mockConfig
+      staticman.options = { slug: 'nested/post' }
+      expect(staticman._getNewFilePath({})).toBe('_data/comments/nested/post/comment.yml')
+      for (const slug of ['..', '.', 'bad//path', '.git', '.github']) {
+        staticman.options = { slug }
+        expect(() => staticman._getNewFilePath({})).toThrow()
+      }
+    })
+
     test('resolves placeholders in the filename and path', async () => {
       const data = {
         fields: {
