@@ -270,3 +270,39 @@ test.each(['github', 'gitlab'])('v3 %s callback still rejects missing identity',
   expect(callback.data).toEqual({ statusCode: 401, message: 'Authentication failed' })
   expect(nock.isDone()).toBe(true)
 })
+
+
+// Outbound destinations are authorized by the site's configuration, for both
+// successful writes and structured errors. All provider I/O is mocked.
+test.each([
+  ['https://site.example.invalid/thanks', true],
+  ['https://unlisted.example.invalid/thanks', false],
+  ['https://site.example.invalid.other/thanks', false],
+  ['https://site.example.invalid:8443/thanks', false],
+  ['//site.example.invalid/thanks', false],
+  ['javascript:invalid', false]
+])('entry redirect is scoped to the approved destination', async (destination, allowed) => {
+  const site = yaml.dump({ comments: {
+    allowedFields: ['message'], requiredFields: ['message'], branch: 'main',
+    format: 'yaml', filename: 'comment', path: 'comments', moderation: false,
+    allowedOrigins: ['site.example.invalid']
+  } })
+  const url = endpoint + '/v3/entry/github/demo/blog/main/comments'
+  const request = async body => axios.post(url, body, {
+    proxy: false, validateStatus: () => true, maxRedirects: 0
+  })
+  replySite('github', site)
+  nock(github, { reqheaders: { authorization: 'token ' + installationToken } })
+    .put(repoPath + '/contents/comments%2Fcomment.yml').reply(201, {})
+  const success = await request({ fields: { message: 'hello' }, options: { redirect: destination } })
+  expect(success.status).toBe(allowed ? 302 : 200)
+  if (allowed) expect(success.headers.location).toBe(destination)
+  else expect(success.data.success).toBe(true)
+
+  replySite('github', site)
+  const failure = await request({ fields: {}, options: { redirectError: destination } })
+  expect(failure.status).toBe(allowed ? 302 : 500)
+  if (allowed) expect(failure.headers.location).toBe(destination)
+  else expect(failure.data.success).toBe(false)
+  expect(nock.isDone()).toBe(true)
+})

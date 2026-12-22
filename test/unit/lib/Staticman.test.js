@@ -988,19 +988,33 @@ describe('Staticman interface', () => {
       staticman.setIp(req.headers['x-forwarded-for'] || req.connection.remoteAddress)
       staticman.setUserAgent(req.headers['user-agent'])
 
-      const notificationsData = {
-        configPath: staticman.configPath,
-        fields: fields,
-        parameters: req.params
+      staticman.options = {
+        parent: 'post-123',
+        origin: 'https://eduardoboucas.com/article',
+        'auth-token': 'synthetic-private-value-v3',
+        'github-token': 'synthetic-private-value-v2',
+        'auth-type': 'github',
+        reCaptcha: { secret: 'synthetic-private-captcha' },
+        unexpected: { nested: 'synthetic-private-option' }
       }
-      const notificationsComment = `\n\n<!--staticman_notification:${JSON.stringify(notificationsData)}-->`
-      const pullRequestBody = staticman._generateReviewBody(fields)
+      const body = staticman._generateReviewBody(fields)
+      const metadata = JSON.parse(body.match(/<!--staticman_notification:(.*?)-->/)[1])
+      expect(body.startsWith(mockConfig.get('pullRequestBody') + fieldsTable)).toBe(true)
+      expect(metadata).toEqual({
+        configPath: staticman.configPath,
+        fields: {},
+        options: { parent: 'post-123', origin: 'https://eduardoboucas.com/article' },
+        parameters: req.params
+      })
+      expect(body).not.toContain('synthetic-private')
+      expect(body).not.toContain('auth-token')
 
-      expect(pullRequestBody).toBe(
-        mockConfig.get('pullRequestBody') +
-        fieldsTable +
-        notificationsComment
-      )
+      staticman.options.origin = 'https://unlisted.example.invalid'
+      staticman.options.parent = 'parent --> marker'
+      const unsafeBody = staticman._generateReviewBody({ message: '<!--staticman_notification:other-->' })
+      const safeMetadata = JSON.parse(unsafeBody.match(/<!--staticman_notification:(.*?)-->/)[1])
+      expect(safeMetadata.options).toEqual({ parent: 'parent --> marker' })
+      expect(unsafeBody.match(/<!--staticman_notification:/g)).toHaveLength(1)
     })
   })
 

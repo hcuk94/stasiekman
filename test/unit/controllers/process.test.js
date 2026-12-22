@@ -261,7 +261,7 @@ describe('Process controller', () => {
     const processFn = require('./../../../controllers/process').process
 
     test('send a redirect to the URL provided, if the `redirect` option is provided, if `processEntry` succeeds', () => {
-      const redirectUrl = 'https://eduardoboucas.com'
+      const redirectUrl = 'https://eduardoboucas.com/'
       const mockProcessEntry = jest.fn((fields, options) => Promise.resolve({
         fields: ['name', 'email'],
         redirect: redirectUrl
@@ -294,7 +294,7 @@ describe('Process controller', () => {
       }
       req.query = {}
 
-      return processFn(staticman, req, res).then(response => {
+      return processFn(staticman, req, res, ['eduardoboucas.com']).then(response => {
         expect(res.redirect.mock.calls.length).toBe(1)
         expect(res.redirect.mock.calls[0][0]).toBe(redirectUrl)
       })
@@ -384,12 +384,12 @@ describe('Process controller', () => {
 
     test('redirects if there is a `redirect` option and no errors', () => {
       const data = {
-        redirect: 'https://eduardoboucas.com'
+        redirect: 'https://eduardoboucas.com/'
       }
 
       const res = mockHelpers.getMockResponse()
 
-      sendResponse(res, data)
+      sendResponse(res, data, ['eduardoboucas.com'])
 
       expect(res.redirect.mock.calls.length).toBe(1)
       expect(res.redirect.mock.calls[0][0]).toBe(data.redirect)
@@ -404,7 +404,7 @@ describe('Process controller', () => {
 
       const res = mockHelpers.getMockResponse()
 
-      sendResponse(res, data)
+      sendResponse(res, data, ['eduardoboucas.com'])
 
       expect(res.redirect.mock.calls.length).toBe(1)
       expect(res.redirect.mock.calls[0][0]).toBe(data.redirectError)
@@ -472,4 +472,20 @@ describe('site origin restrictions', () => {
   ])('matches exact site host or origin', (allowlist, origin, expected) => {
     expect(isSiteOriginAllowed(allowlist, origin)).toBe(expected)
   })
+})
+
+
+test('redirects fail closed before site policy is available, and origin denial never redirects', () => {
+  const sendResponse = require('../../../controllers/process').sendResponse
+  const target = 'https://site.example.invalid/thanks'
+  for (const data of [{ redirect: target }, { err: 'error', redirectError: target }]) {
+    const response = mockHelpers.getMockResponse()
+    sendResponse(response, data)
+    expect(response.redirect).not.toHaveBeenCalled()
+    expect(response.send).toHaveBeenCalled()
+  }
+  const response = mockHelpers.getMockResponse()
+  sendResponse(response, { err: { _smErrorCode: 'ORIGIN_NOT_ALLOWED' }, redirectError: target }, ['site.example.invalid'])
+  expect(response.redirect).not.toHaveBeenCalled()
+  expect(response.status).toHaveBeenCalledWith(403)
 })
