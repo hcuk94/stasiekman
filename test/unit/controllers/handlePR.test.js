@@ -29,6 +29,7 @@ beforeEach(() => {
 describe('HandlePR controller', () => {
   test('ignores pull requests from branches not prefixed with `staticman_`', async () => {
     const pr = {
+      action: 'closed',
       number: 123,
       title: 'Some random PR',
       body: 'Unrelated review body',
@@ -69,6 +70,7 @@ describe('HandlePR controller', () => {
 
   test('rejects a notification payload targeting another repository', async () => {
     const pr = {
+      action: 'closed',
       number: 123,
       repository: { name: req.params.repository, owner: { login: req.params.username } }
     }
@@ -85,6 +87,7 @@ describe('HandlePR controller', () => {
   describe('processes notifications if the pull request has been merged', () => {
     test('do nothing if PR body doesn\'t match template', async () => {
       const pr = {
+        action: 'closed',
         number: 123,
         title: 'Add Staticman data',
         body: sampleData.prBody2,
@@ -126,6 +129,7 @@ describe('HandlePR controller', () => {
 
     test('abort and return an error if `processMerge` fails', async () => {
       const pr = {
+        action: 'closed',
         number: 123,
         title: 'Add Staticman data',
         body: sampleData.prBody1.replace('eduardoboucas.github.io', req.params.repository).replace('eduardoboucas","repository', req.params.username + '","repository'),
@@ -179,6 +183,7 @@ describe('HandlePR controller', () => {
 
     test('delete the branch if the pull request is closed', async () => {
       const pr = {
+        action: 'closed',
         number: 123,
         title: 'Add Staticman data',
         body: sampleData.prBody1.replace('eduardoboucas.github.io', req.params.repository).replace('eduardoboucas","repository', req.params.username + '","repository'),

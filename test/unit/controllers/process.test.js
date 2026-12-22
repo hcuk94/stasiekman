@@ -183,31 +183,13 @@ describe('Process controller', () => {
       })
     })
 
-    test('initialises and triggers a verification from the reCaptcha module', () => {
-      const mockInitFn = jest.fn()
-      const mockVerifyFn = jest.fn((req, reCaptchaCallback) => {
-        reCaptchaCallback(false)
-      })
-
-      jest.mock('express-recaptcha', () => {
-        return {
-          init: mockInitFn,
-          verify: mockVerifyFn
-        }
-      })
-
-      jest.mock('./../../../lib/Staticman', () => {
-        return jest.fn(parameters => ({
-          decrypt: mockHelpers.decrypt,
-          getSiteConfig: () => Promise.resolve(mockSiteConfig)
-        }))
-      })    
-
-      const checkRecaptcha = require('./../../../controllers/process').checkRecaptcha
-      const Staticman = require('./../../../lib/Staticman')
-      const staticman = new Staticman(req.params)
-
+    test('verifies the token with the decrypted site secret', async () => {
+      const mockVerifyFn = jest.fn().mockResolvedValue(true)
+      jest.mock('../../../lib/Recaptcha', () => mockVerifyFn)
+      const checkRecaptcha = require('../../../controllers/process').checkRecaptcha
+      const staticman = { decrypt: mockHelpers.decrypt, getSiteConfig: () => Promise.resolve(mockSiteConfig) }
       req.body = {
+        'g-recaptcha-response': 'synthetic-token',
         options: {
           reCaptcha: {
             siteKey: mockSiteConfig.get('reCaptcha.siteKey'),
@@ -215,42 +197,17 @@ describe('Process controller', () => {
           }
         }
       }
-
-      return checkRecaptcha(staticman, req).then(response => {
-        expect(response).toBe(true)
-        expect(mockInitFn.mock.calls.length).toBe(1)
-        expect(mockInitFn.mock.calls[0][0]).toBe(mockSiteConfig.get('reCaptcha.siteKey'))
-        expect(mockInitFn.mock.calls[0][1]).toBe(mockSiteConfig.get('reCaptcha.secret'))
-        expect(mockVerifyFn.mock.calls[0][0]).toBe(req)
-      })
+      await expect(checkRecaptcha(staticman, req)).resolves.toBe(true)
+      expect(mockVerifyFn).toHaveBeenCalledWith(mockSiteConfig.get('reCaptcha.secret'), 'synthetic-token')
     })
 
-    test('displays an error if the reCaptcha verification fails', () => {
-      const reCaptchaError = new Error('someError')
-      const mockInitFn = jest.fn()
-      const mockVerifyFn = jest.fn((req, reCaptchaCallback) => {
-        reCaptchaCallback(reCaptchaError)
-      })
-
-      jest.mock('express-recaptcha', () => {
-        return {
-          init: mockInitFn,
-          verify: mockVerifyFn
-        }
-      })
-
-      jest.mock('./../../../lib/Staticman', () => {
-        return jest.fn(parameters => ({
-          decrypt: mockHelpers.decrypt,
-          getSiteConfig: () => Promise.resolve(mockSiteConfig)
-        }))
-      })
-
-      const checkRecaptcha = require('./../../../controllers/process').checkRecaptcha
-      const Staticman = require('./../../../lib/Staticman')
-      const staticman = new Staticman(req.params)
-
+    test('propagates a sanitized verification rejection', async () => {
+      const mockVerifyFn = jest.fn().mockRejectedValue({ _smErrorCode: 'RECAPTCHA_VERIFY_UNAVAILABLE' })
+      jest.mock('../../../lib/Recaptcha', () => mockVerifyFn)
+      const checkRecaptcha = require('../../../controllers/process').checkRecaptcha
+      const staticman = { decrypt: mockHelpers.decrypt, getSiteConfig: () => Promise.resolve(mockSiteConfig) }
       req.body = {
+        'g-recaptcha-response': 'synthetic-token',
         options: {
           reCaptcha: {
             siteKey: mockSiteConfig.get('reCaptcha.siteKey'),
@@ -258,12 +215,7 @@ describe('Process controller', () => {
           }
         }
       }
-
-      return checkRecaptcha(staticman, req).catch(err => {
-        expect(err).toEqual({
-          _smErrorCode: reCaptchaError
-        })
-      })
+      await expect(checkRecaptcha(staticman, req)).rejects.toEqual({ _smErrorCode: 'RECAPTCHA_VERIFY_UNAVAILABLE' })
     })
   })
 
