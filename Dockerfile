@@ -1,4 +1,4 @@
-FROM node:8.11.3
+FROM node:26.15.0
 
 # Create app directory
 RUN mkdir -p /app
