@@ -1,65 +1,39 @@
-name: Isolated public lockfile regeneration (DO NOT MERGE)
+name: Dev-inclusive audit of exact maintenance candidate (DO NOT MERGE)
 on:
   pull_request:
     branches: [master]
 permissions:
   contents: read
 jobs:
-  generate-lock:
+  dev-audit:
     if: github.head_ref == 'experiment/jest30-esm-dependencies'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: '9464eb48cbf9bb6c246091fb97fd57c300d939fc'
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.24.0'
-      - name: Generate public dependency lock without scripts
+      - name: Audit exact public lock including development dependencies
         shell: bash
         run: |
           set -eu
-          npm install --package-lock-only --save-dev --save-exact --ignore-scripts --no-audit --no-fund jest@30.5.0
-          npm install --package-lock-only --save-exact --ignore-scripts --no-audit --no-fund uuid@14.0.3 markdown-table@3.1.0
+          test "$(git rev-parse HEAD)" = '9464eb48cbf9bb6c246091fb97fd57c300d939fc'
+          npm_status=0
+          npm audit --json > audit.json || npm_status=$?
           node <<'NODE'
           const fs = require('node:fs')
           const assert = require('node:assert/strict')
-          const p = JSON.parse(fs.readFileSync('package.json'))
-          const lock = JSON.parse(fs.readFileSync('package-lock.json'))
-          assert.equal(p.version, '0.1.0')
-          assert.equal(p.private, true)
-          assert.equal(p.devDependencies.jest, '30.5.0')
-          assert.equal(p.dependencies.uuid, '14.0.3')
-          assert.equal(p.dependencies['markdown-table'], '3.1.0')
-          assert.equal(lock.packages['node_modules/jest'].version, '30.5.0')
-          assert.equal(lock.packages['node_modules/uuid'].version, '14.0.3')
-          assert.equal(lock.packages['node_modules/markdown-table'].version, '3.1.0')
-          for (const x of Object.values(lock.packages)) {
-            if (x.resolved) {
-              const u = new URL(x.resolved)
-              assert.equal(u.protocol, 'https:')
-              assert.equal(u.hostname, 'registry.npmjs.org')
-              assert.equal(u.username, '')
-              assert.equal(u.password, '')
-              assert.equal(u.search, '')
-            }
+          const audit = JSON.parse(fs.readFileSync('audit.json'))
+          assert.ok(audit.metadata && audit.metadata.vulnerabilities)
+          const counts = {}
+          for (const k of ['info', 'low', 'moderate', 'high', 'critical', 'total']) {
+            assert.ok(Number.isInteger(audit.metadata.vulnerabilities[k]))
+            counts[k] = audit.metadata.vulnerabilities[k]
           }
-          p.scripts.test = 'standard && node --experimental-vm-modules ./node_modules/jest/bin/jest.js'
-          p.scripts['test-dev'] = 'TEST_DEV=true node --experimental-vm-modules ./node_modules/jest/bin/jest.js --watch'
-          fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n')
+          console.log('DEV_AUDIT_COUNTS:' + JSON.stringify(counts))
           NODE
-      - name: Verify lock-only install
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Emit only bounded public manifest and lockfile
-        shell: bash
-        run: |
-          set -eu
-          for file in package.json package-lock.json; do
-            size="$(wc -c < "$file")"
-            test "$size" -gt 0
-            test "$size" -lt 650000
-            echo "PUBLIC_BEGIN:$file:$size:$(sha256sum "$file" | cut -d' ' -f1)"
-            base64 -w 512 "$file" | sed 's/^/B64:/'
-            echo "PUBLIC_END:$file"
-          done
+          echo "Audit exit status: $npm_status"
