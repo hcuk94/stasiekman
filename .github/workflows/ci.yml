@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ['24', '26']
+        node: ['24.24.0', '26.15.1']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,7 +26,7 @@ jobs:
           node -e "const assert = require('node:assert/strict'); const uuid = require('uuid'); const id = uuid.v1(); assert(uuid.validate(id)); assert.equal(uuid.version(id), 1); const {markdownTable} = require('markdown-table'); assert(markdownTable([['Field','Content'],['name','example']]).includes('example')); process.env.RSA_PRIVATE_KEY = require('node:crypto').generateKeyPairSync('rsa', {modulusLength: 2048, privateKeyEncoding: {type: 'pkcs1', format: 'pem'}, publicKeyEncoding: {type: 'pkcs1', format: 'pem'}}).privateKey; require('./lib/Staticman')"
       - run: npm test -- --runInBand
       - name: Build default Node 26 image
-        if: matrix.node == '26'
+        if: matrix.node == '26.15.1'
         run: docker build -t stasiekman-ci:local .
   production-audit:
     runs-on: ubuntu-latest
