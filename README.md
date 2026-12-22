@@ -33,7 +33,7 @@ docker run -d --name stasiekman --restart unless-stopped \
 
 ### Plain Node.js/npm
 
-Install Node.js 24 LTS and npm 11 or later. Use an unprivileged service account, set `PORT=3000` if not provided in the config, and use a supervisor (for example systemd) to restart the application if necessary.
+Install a current security-patched Node.js LTS release: Node.js 24 or Node.js 26.15.1 and later in the 26.x line, with npm 11 or later. The default Docker image uses Node.js 26.15.1; CI runs both supported Node.js LTS major versions. Use an unprivileged service account, set `PORT=3000` if not provided in the config, and use a supervisor (for example systemd) to restart the application if necessary.
 
 ```sh
 npm ci --omit=dev --ignore-scripts
