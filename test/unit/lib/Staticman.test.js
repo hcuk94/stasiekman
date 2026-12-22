@@ -1483,6 +1483,47 @@ describe('Staticman interface', () => {
       }
     )
 
+    test.each(['json', 'yaml'])('rejects a null required field before any %s write', async format => {
+      const Staticman = require('./../../../lib/Staticman')
+      const staticman = await new Staticman(mockParameters)
+      mockConfig.set('allowedFields', ['message'])
+      mockConfig.set('requiredFields', ['message'])
+      mockConfig.set('format', format)
+      mockConfig.set('moderation', false)
+      mockConfig.set('notifications.enabled', false)
+      staticman.siteConfig = mockConfig
+      staticman._checkForSpam = fields => Promise.resolve(fields)
+      staticman.git = { writeFile: jest.fn().mockResolvedValue({}) }
+
+      await expect(staticman.processEntry({ message: null }, {})).rejects.toMatchObject({
+        _smErrorCode: 'MISSING_REQUIRED_FIELDS',
+        data: ['message']
+      })
+      expect(staticman.git.writeFile).not.toHaveBeenCalled()
+    })
+
+    test.each(['json', 'yaml'])('strips legacy unlisted empty controls from %s and preserves required zero', async format => {
+      const Staticman = require('./../../../lib/Staticman')
+      const staticman = await new Staticman(mockParameters)
+      mockConfig.set('allowedFields', ['message'])
+      mockConfig.set('requiredFields', ['message'])
+      mockConfig.set('format', format)
+      mockConfig.set('moderation', false)
+      mockConfig.set('notifications.enabled', false)
+      mockConfig.set('transforms', {})
+      mockConfig.set('generatedFields', {})
+      staticman.siteConfig = mockConfig
+      staticman._checkForSpam = fields => Promise.resolve(fields)
+      staticman.git = { writeFile: jest.fn().mockResolvedValue({}) }
+
+      await staticman.processEntry({ message: 0, extra: '' }, {})
+      expect(staticman.git.writeFile).toHaveBeenCalledTimes(1)
+      const data = staticman.git.writeFile.mock.calls[0][1]
+      const entry = format === 'json' ? JSON.parse(data) : yaml.load(data)
+      expect(entry.message).toBe(0)
+      expect(entry).not.toHaveProperty('extra')
+    })
+
     test('authenticates user before creating file', async () => {
       const mockUser = new User('github', 'johndoe', 'johndoe@test.com', 'John Doe')
       const mockGetCurrentUser = jest.fn(() => Promise.resolve(mockUser))
