@@ -353,20 +353,23 @@ test('signed webhook persists real adapter acknowledgement and retries only clea
     nock(github, {reqheaders: { authorization: 'token ' + legacyToken }})
       .get(repoPath + '/pulls/' + number).reply(200, review)
       .delete(repoPath + '/git/refs/heads/' + branch).reply(503)
-    replySite('github', yaml.dump({
+    const content = yaml.dump({
       comments: {
         allowedFields: ['message'], requiredFields: ['message'], branch: 'main',
         format: 'yaml', filename: 'comment', path: 'comments', moderation: true,
         notifications: { enabled: true }
       }
-    }))
+    })
+    nock(github, {reqheaders: { authorization: 'token ' + legacyToken }})
+      .get(repoPath + '/contents/staticman.yml').query({ref: 'main'})
+      .reply(200, {content: Buffer.from(content).toString('base64')})
     const list = md5('demo-blog-entry') + '@example.invalid'
     nock('https://api.mailgun.net')
       .get(new RegExp('^/v3/lists/' + list.replace('@', '(@|%40)') + '$'))
       .reply(200, { list: {address: list} })
       .post('/v3/example.invalid/messages').reply(200, {id: 'synthetic-id', message: 'Queued'})
     expect((await deliver('2026-01-01T00:00:00Z')).status).toBe(500)
-    expect(nock.isDone()).toBe(true)
+    expect(nock.pendingMocks()).toEqual([])
     const [digest] = fs.readdirSync(directory)
     expect(digest).toMatch(/^[a-f0-9]{64}$/)
     expect(fs.readdirSync(path.join(directory, digest))).toEqual(['accepted'])
@@ -377,7 +380,7 @@ test('signed webhook persists real adapter acknowledgement and retries only clea
       .get(repoPath + '/pulls/' + number).reply(200, { ...review, body: 'Description edited' })
       .delete(repoPath + '/git/refs/heads/' + branch).reply(204)
     expect((await deliver('2026-01-01T00:00:01Z')).status).toBe(204)
-    expect(nock.isDone()).toBe(true)
+    expect(nock.pendingMocks()).toEqual([])
   } finally {
     Object.entries(previous).forEach(([key, value]) => config.set(key, value))
     fs.rmSync(directory, { recursive: true, force: true })
