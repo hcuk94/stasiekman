@@ -2,13 +2,13 @@
 
 An independent, MIT-licensed fork of [Staticman](https://github.com/eduardoboucas/staticman), originally created by Eduardo Bouças and its contributors. It accepts form submissions and writes YAML, JSON or front matter files into Git-backed websites. You keep your existing static site, comments, repository and publishing workflow; no comment database is required.
 
-**Release candidate v0.1.0-rc.1.** This is a prerelease for controlled staging evaluation of GitHub App v2/v3 workflows, not a stable or universally production-supported release. Do not expose unverified configurations or use production credentials during evaluation. The original MIT licence and commit history are preserved. No npm package or registry image is published.
+**Stable v0.1.0 (GitHub App scope).** Supported use is anonymous GitHub App v2/v3 submissions, direct commits and moderated pull requests with signed callbacks. Validate actual public webhook delivery and your own site configuration in staging before going live. Other provider, legacy token, external OAuth and notification modes remain experimental, not supported for production. The original MIT licence and commit history are preserved. No npm package or registry image is published.
 
 ## Deploy on your own infrastructure
 
-For isolated evaluation of this candidate, use any of the following options. Docker Compose is recommended because it keeps runtime configuration and restart behavior explicit. All examples use an isolated instance and bind port 8080 to loopback; publish through your own HTTPS reverse proxy only when ready.
+For initial staging validation and deployment, use any of the following options. Docker Compose is recommended because it keeps runtime configuration and restart behavior explicit. All examples use an isolated instance and bind port 8080 to loopback; publish through your own HTTPS reverse proxy only when ready.
 
-1. Clone this repository at the candidate tag: `git clone --branch v0.1.0-rc.1 --depth 1 https://github.com/hcuk94/stasiekman.git` and `cd stasiekman`.
+1. Clone this repository at the release tag: `git clone --branch v0.1.0 --depth 1 https://github.com/hcuk94/stasiekman.git` and `cd stasiekman`.
 2. Copy `config.sample.json` to `config.production.json` (not tracked by Git). Set `port` to 3000; provide a dedicated RSA private key in PEM format as the JSON `rsaPrivateKey` value, escaping line breaks as `\n`. Generate an operator-owned key with `openssl genrsa -traditional -out staticman_key 3072`; retain it securely and never commit it. Do not replace an existing deployment's encryption key until all encrypted site configuration has been migrated.
 3. Select a Git provider and use a narrowly scoped bot credential; do not reuse a personal or administrative token. For GitHub v2 and v3, the verified configuration uses `githubAppID` (as a string) and `githubPrivateKey` from a GitHub App installed only in relevant repositories, with Contents write, Metadata read and Pull Requests write if moderation is enabled. Do not also supply the legacy `githubToken` for this App path. Legacy token and GitLab modes remain previews. Supply the required Git provider settings only. Add Akismet configuration if the site enables spam filtering. Mailgun subscriptions remain an unverified preview. Set `githubWebhookSecret` if using GitHub moderation webhooks. Credentials can alternatively be injected through the environment variables defined in `config.js`.
 4. Keep server configuration readable by the container service user (UID 1000 in the official image), not world-readable, and mount it read-only. If running without Docker, restrict file permissions to the service account.
@@ -49,20 +49,20 @@ For the plain Node process, restrict access to the listening port using host net
 - Site config remains `staticman.yml` (see `staticman.sample.yml`). Existing moderation, formatting, path templates, transforms and spam filters are retained subject to release-specific tests. Submitted comments already committed in your repository are not changed.
 - A GitHub moderation webhook must use a per-instance shared secret and SHA-256 signatures; processing is disabled without `GITHUB_WEBHOOK_SECRET`. See [migration notes](docs/modernization.md).
 
-For a migration, keep the old deployment and keys available, deploy the candidate to an isolated address, use a test repository/staging branch, verify a valid submission produces the intended data file and authentication, spam rejection, failure handling, and moderation work; then update your reverse proxy or form endpoint. Never test against production with an unverified build.
+For a migration, keep the old deployment and keys available, deploy the release to an isolated address, use a test repository/staging branch, verify a valid submission produces the intended data file and authentication, spam rejection, failure handling, and moderation work; then update your reverse proxy or form endpoint. Never test against production with an unverified build.
 
 ## Verification and limitations
 
 | Mode | Evidence / status |
 | --- | --- |
 | GitHub App v2/v3 anonymous direct writes | Real isolated repository integration passed, including YAML, MD5 email transformation and timestamps; test files removed. |
-| Required authentication and required fields | Missing credentials/fields rejected in real GitHub App integration. Cross-version authentication policy and site origin restrictions are regression-tested. Successful external OAuth sign-in is not yet validated. |
+| Required authentication and required fields | Missing credentials/fields rejected in real GitHub App integration. Cross-version authentication policy and site origin restrictions passed regression and isolated integration tests. Successful external OAuth sign-in is not yet validated. |
 | GitHub moderation | Real v2 PR closure and v3 PR merge, local SHA-256 signed callback, branch deletion and exact fixture cleanup passed. Public webhook delivery must be validated on your own staging instance. |
-| Akismet | Real hosted staging submission and documented spam rejection verified on the preceding development baseline; current candidate retains synthetic fail-closed contract regression tests. Retest with your own staging configuration. |
+| Akismet | Real hosted staging submission and documented spam rejection verified on the preceding development baseline; current release retains synthetic fail-closed contract regression tests. Retest with your own staging configuration. |
 | GitLab, successful external OAuth, Mailgun notifications | Mock contract coverage only; not validated for production. |
 | Legacy token and v1 paths | Compatibility paths retained, not release-validated. |
 
-Zero known npm audit findings were observed during candidate preparation; this is not a guarantee of security. See [SECURITY.md](SECURITY.md). No stable support commitment is made yet.
+Zero known npm audit findings were observed during release preparation; this is not a guarantee of security. See [SECURITY.md](SECURITY.md). Stable support is limited to the GitHub App workflows described above.
 
 ## Development and contribution
 
