@@ -878,6 +878,35 @@ describe('Staticman interface', () => {
       })
     })
 
+    test('writes an empty frontmatter body when its optional field is absent', async () => {
+      const Staticman = require('../../../lib/Staticman')
+      const staticman = await new Staticman(mockParameters)
+      mockConfig.set('format', 'frontmatter')
+      mockConfig.set('transforms', { message: 'frontmatterContent' })
+      staticman.siteConfig = mockConfig
+
+      const file = await staticman._createFile({ name: 'Example' })
+      const parsed = frontMatter(file)
+
+      expect(parsed.attributes).toEqual({ name: 'Example' })
+      expect(parsed.body.trim()).toBe('')
+    })
+
+    test('recognises the frontmatter body marker in a transform list', async () => {
+      const Staticman = require('../../../lib/Staticman')
+      const staticman = await new Staticman(mockParameters)
+      mockConfig.set('format', 'frontmatter')
+      mockConfig.set('transforms', { message: ['upcase', 'frontmatterContent'] })
+      staticman.siteConfig = mockConfig
+
+      const fields = await staticman._applyTransforms({ name: 'Example', message: 'hi' })
+      const file = await staticman._createFile(fields)
+      const parsed = frontMatter(file)
+
+      expect(parsed.attributes).toEqual({ name: 'Example' })
+      expect(parsed.body.trim()).toBe('HI')
+    })
+
     test(
       'throws an error if `format` is set to `frontmatter` but there is no `frontmatterContent` transform defined',
       async () => {
@@ -928,6 +957,20 @@ describe('Staticman interface', () => {
       expect(pullRequestBody).toBe(mockConfig.get('pullRequestBody') + fieldsTable)
     })
 
+    test.each(['github', 'gitlab'])('keeps multiline and pipe-containing %s review fields in the table', async service => {
+      const Staticman = require('../../../lib/Staticman')
+      const staticman = await new Staticman(Object.assign({}, mockParameters, { service }))
+      mockConfig.set('notifications.enabled', false)
+      mockConfig.set('format', 'yaml')
+      staticman.siteConfig = mockConfig
+      const fields = { message: 'hello | world\n\nsecond paragraph', date: 123 }
+      const body = staticman._generateReviewBody(fields)
+
+      expect(body).toMatch(/\| message +\| hello \\\| world<br><br>second paragraph +\|/)
+      expect(body).toMatch(/\| date +\| 123 +\|/)
+      expect(yaml.load(await staticman._createFile(fields))).toEqual(fields)
+    })
+
     test('adds an HTML comment containing notification settings if `notifications.enabled` is set to `true`', async () => {
       const req = mockHelpers.getMockRequest()
       const configObject = {
@@ -976,6 +1019,28 @@ describe('Staticman interface', () => {
       const filePath = staticman._getNewFilePath(fields)
 
       expect(filePath).toBe(`${directory}/${staticman.uid}.json`)
+    })
+
+    test('the sample filename distinguishes simultaneous entries for the same slug', async () => {
+      const Staticman = require('../../../lib/Staticman')
+      const fs = require('fs')
+      const path = require('path')
+      const first = await new Staticman(mockParameters)
+      const second = await new Staticman(mockParameters)
+      const sample = yaml.load(fs.readFileSync(path.resolve(__dirname, '../../../staticman.sample.yml'), 'utf8')).comments
+      const config = mockHelpers.getConfig()
+      config.set('filename', sample.filename)
+      config.set('format', sample.format)
+      config.set('path', sample.path)
+      first.siteConfig = second.siteConfig = config
+      first.options = second.options = { slug: 'same-post' }
+
+      // Existing suite has a fixed Date constructor; this verifies both entries
+      // were resolved under the same timestamp before comparing the UID portion.
+      const timestamp = new Date().getTime()
+      expect(first._getNewFilePath({})).toBe('_data/comments/same-post/entry' + timestamp + '-' + first.uid + '.yml')
+      expect(second._getNewFilePath({})).toBe('_data/comments/same-post/entry' + timestamp + '-' + second.uid + '.yml')
+      expect(first._getNewFilePath({})).not.toBe(second._getNewFilePath({}))
     })
 
     test('uses the config value of `filename`, if defined, as the file name', async () => {
@@ -1124,6 +1189,32 @@ describe('Staticman interface', () => {
         .replace('{location.country}', data.location.country)
 
       expect(staticman._resolvePlaceholders(subject, data)).toBe(subjectReplaced)
+    })
+
+    test('preserves literal replacements and zero or false in templates and file paths', async () => {
+      const Staticman = require('../../../lib/Staticman')
+      const staticman = await new Staticman(mockParameters)
+      mockConfig.set('path', 'data')
+      mockConfig.set('filename', 'rating-{fields.score}')
+      mockConfig.set('format', 'json')
+      staticman.siteConfig = mockConfig
+      mockConfig.set('allowedFields', ['message', 'score', 'flag'])
+      mockConfig.set('requiredFields', ['message'])
+      mockConfig.set('moderation', false)
+      mockConfig.set('notifications.enabled', false)
+      mockConfig.set('transforms', {})
+      mockConfig.set('generatedFields', {})
+      mockConfig.set('commitMessage', '{fields.message} / {fields.score} / {fields.flag} / {fields.missing}')
+      const values = { score: 0, flag: false, message: 'A $& $$ {fields.score} B' }
+      staticman._checkForSpam = fields => Promise.resolve(fields)
+      staticman.git = { writeFile: jest.fn().mockResolvedValue({}) }
+
+      expect(staticman._resolvePlaceholders(mockConfig.get('commitMessage'), { fields: values }))
+        .toBe('A $& $$ {fields.score} B / 0 / false / ')
+      await staticman.processEntry(values, {})
+      expect(staticman.git.writeFile).toHaveBeenCalledTimes(1)
+      expect(staticman.git.writeFile.mock.calls[0][0]).toBe('data/rating-0.json')
+      expect(staticman.git.writeFile.mock.calls[0][3]).toBe('A $& $$ {fields.score} B / 0 / false / ')
     })
 
     test('returns the given string with special placeholders replaced', async () => {
@@ -1576,6 +1667,76 @@ describe('Staticman interface', () => {
         err._smErrorCode = 'AUTH_TOKEN_INVALID'
       })
     })
+
+    test.each([false, true])('does not enrol subscriptions before a successful write (moderation %s)', async moderation => {
+      const Staticman = require('../../../lib/Staticman')
+      const staticman = await new Staticman(mockParameters)
+      const fields = mockHelpers.getFields()
+      mockConfig.set('allowedFields', Object.keys(fields))
+      mockConfig.set('moderation', moderation)
+      mockConfig.set('notifications.enabled', true)
+      staticman.siteConfig = mockConfig
+      staticman._checkForSpam = fields => Promise.resolve(fields)
+      staticman._initialiseSubscriptions = jest.fn(() => ({
+        set: jest.fn().mockResolvedValue(true),
+        send: jest.fn().mockResolvedValue(null)
+      }))
+      const fail = jest.fn().mockRejectedValue(errorHandler('WRITE_FAILED'))
+      staticman.git = { writeFile: fail, writeFileAndSendReview: fail }
+
+      await expect(staticman.processEntry(fields, { parent: 'post', subscribe: 'email' })).rejects.toMatchObject({ _smErrorCode: 'WRITE_FAILED' })
+      expect(staticman._initialiseSubscriptions).not.toHaveBeenCalled()
+    })
+
+    test.each([false, true])('enrols original email after the write (moderation %s)', async moderation => {
+      const Staticman = require('../../../lib/Staticman')
+      const staticman = await new Staticman(mockParameters)
+      const fields = mockHelpers.getFields()
+      const originalEmail = fields.email
+      const events = []
+      mockConfig.set('allowedFields', Object.keys(fields))
+      mockConfig.set('moderation', moderation)
+      mockConfig.set('notifications.enabled', true)
+      mockConfig.set('transforms', { email: 'md5' })
+      staticman.siteConfig = mockConfig
+      staticman._checkForSpam = fields => Promise.resolve(fields)
+      const write = jest.fn(async () => { events.push('write') })
+      const set = jest.fn(async () => { events.push('set'); throw new Error('mail failed') })
+      const send = jest.fn(async () => { events.push('send'); throw new Error('mail failed') })
+      staticman.git = { writeFile: write, writeFileAndSendReview: write }
+      staticman._initialiseSubscriptions = () => ({ set, send })
+
+      await expect(staticman.processEntry(fields, { parent: 'post', subscribe: 'email' })).resolves.toHaveProperty('fields')
+      expect(set).toHaveBeenCalledWith('post', originalEmail)
+      expect(events).toEqual(moderation ? ['write', 'set'] : ['write', 'set', 'send'])
+      expect(write).toHaveBeenCalledTimes(1)
+    })
+
+    test.each([['gitlab', true, false], ['gitlab', false, true], ['github', true, true]])(
+      'allows %s with moderation %s and notifications only when supported',
+      async (service, moderation, allowed) => {
+        const Staticman = require('../../../lib/Staticman')
+        const staticman = await new Staticman(Object.assign({}, mockParameters, { service }))
+        const fields = mockHelpers.getFields()
+        mockConfig.set('allowedFields', Object.keys(fields))
+        mockConfig.set('moderation', moderation)
+        mockConfig.set('notifications.enabled', true)
+        staticman.siteConfig = mockConfig
+        staticman._checkForSpam = fields => Promise.resolve(fields)
+        const write = jest.fn().mockResolvedValue({})
+        staticman.git = { writeFile: write, writeFileAndSendReview: write }
+        staticman._initialiseSubscriptions = jest.fn(() => null)
+
+        if (allowed) {
+          await expect(staticman.processEntry(fields, {})).resolves.toHaveProperty('fields')
+          expect(write).toHaveBeenCalledTimes(1)
+        } else {
+          await expect(staticman.processEntry(fields, {})).rejects.toMatchObject({ _smErrorCode: 'GITLAB_MODERATED_NOTIFICATIONS_UNSUPPORTED' })
+          expect(write).not.toHaveBeenCalled()
+          expect(staticman._initialiseSubscriptions).not.toHaveBeenCalled()
+        }
+      }
+    )
 
     test('subscribes the user to notifications', async () => {
       const mockSubscriptionSet = jest.fn(() => Promise.resolve(true))
