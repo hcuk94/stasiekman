@@ -30,8 +30,7 @@ describe('Auth controller', () => {
       const siteConfig = helpers.getConfig()
 
       nock(/github\.com/)
-        .post('/login/oauth/access_token')
-        .query({
+        .post('/login/oauth/access_token', {
           client_id: siteConfig.get('githubAuth.clientId'),
           client_secret: siteConfig.get('githubAuth.clientSecret'),
           code: mockCode,
@@ -71,8 +70,7 @@ describe('Auth controller', () => {
       const siteConfig = helpers.getConfig()
 
       nock(/github\.com/)
-        .post('/login/oauth/access_token')
-        .query({
+        .post('/login/oauth/access_token', {
           client_id: siteConfig.get('githubAuth.clientId'),
           client_secret: siteConfig.get('githubAuth.clientSecret'),
           code: mockCode,
@@ -111,8 +109,7 @@ describe('Auth controller', () => {
       const siteConfig = helpers.getConfig()
 
       nock(/github\.com/)
-        .post('/login/oauth/access_token')
-        .query({
+        .post('/login/oauth/access_token', {
           client_id: siteConfig.get('githubAuth.clientId'),
           client_secret: siteConfig.get('githubAuth.clientSecret'),
           code: mockCode,
@@ -135,7 +132,7 @@ describe('Auth controller', () => {
       await auth(reqWithQuery, res)
       expect(res.status.mock.calls[0][0]).toBe(401)
       expect(res.send.mock.calls[0][0].statusCode).toBe(401)
-      expect(res.send.mock.calls[0][0].message).toContain('invalid_code')
+      expect(res.send.mock.calls[0][0].message).toContain('OAuth token request failed')
     })
 
     test('returns a 401 response when an incorrect access token is used for the GitHub API', async () => {
@@ -145,8 +142,7 @@ describe('Auth controller', () => {
       const siteConfig = helpers.getConfig()
 
       nock(/github\.com/)
-        .post('/login/oauth/access_token')
-        .query({
+        .post('/login/oauth/access_token', {
           client_id: siteConfig.get('githubAuth.clientId'),
           client_secret: siteConfig.get('githubAuth.clientSecret'),
           code: mockCode,
@@ -196,8 +192,7 @@ describe('Auth controller', () => {
       const siteConfig = helpers.getConfig()
 
       nock(/gitlab\.com/)
-        .post('/oauth/token')
-        .query({
+        .post('/oauth/token', {
           client_id: siteConfig.get('gitlabAuth.clientId'),
           client_secret: siteConfig.get('gitlabAuth.clientSecret'),
           code: mockCode,
@@ -238,8 +233,7 @@ describe('Auth controller', () => {
       const siteConfig = helpers.getConfig()
 
       nock(/gitlab\.com/)
-        .post('/oauth/token')
-        .query({
+        .post('/oauth/token', {
           client_id: siteConfig.get('gitlabAuth.clientId'),
           client_secret: siteConfig.get('gitlabAuth.clientSecret'),
           code: mockCode,
@@ -262,7 +256,7 @@ describe('Auth controller', () => {
       return auth(reqWithQuery, res).then(result => {
         expect(res.status.mock.calls[0][0]).toBe(401)
         expect(res.send.mock.calls[0][0].statusCode).toBe(401)
-        expect(res.send.mock.calls[0][0].message).toContain('invalid_code')
+        expect(res.send.mock.calls[0][0].message).toContain('OAuth token request failed')
       })
     })
 
@@ -273,8 +267,7 @@ describe('Auth controller', () => {
       const siteConfig = helpers.getConfig()
 
       nock(/gitlab\.com/)
-        .post('/oauth/token')
-        .query({
+        .post('/oauth/token', {
           client_id: siteConfig.get('gitlabAuth.clientId'),
           client_secret: siteConfig.get('gitlabAuth.clientSecret'),
           code: mockCode,

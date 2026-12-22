@@ -5,10 +5,6 @@ const config = require(path.join(__dirname, '/../config'))
 const GitHub = require(path.join(__dirname, '/../lib/GitHub'))
 
 module.exports = async (req, res) => {
-  const ua = config.get('analytics.uaTrackingId')
-    ? require('universal-analytics')(config.get('analytics.uaTrackingId'))
-    : null
-
   const github = await new GitHub({
     username: req.params.username,
     repository: req.params.repository,
@@ -42,16 +38,8 @@ module.exports = async (req, res) => {
       invitation_id: invitationId
     }).then(response => {
       res.send('OK!')
-
-      if (ua) {
-        ua.event('Repositories', 'Connect').send()
-      }
     }).catch(err => { // eslint-disable-line handle-callback-err
       res.status(500).send('Error')
-
-      if (ua) {
-        ua.event('Repositories', 'Connect error').send()
-      }
     })
   })
 }

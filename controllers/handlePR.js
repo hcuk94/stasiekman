@@ -1,14 +1,9 @@
 'use strict'
 
-const config = require('../config')
 const GitHub = require('../lib/GitHub')
 const Staticman = require('../lib/Staticman')
 
 module.exports = async (repo, data) => {
-  const ua = config.get('analytics.uaTrackingId')
-    ? require('universal-analytics')(config.get('analytics.uaTrackingId'))
-    : null
-
   if (!data.number) {
     return
   }
@@ -44,17 +39,9 @@ module.exports = async (repo, data) => {
         }
       }
     }
-
-    if (ua) {
-      ua.event('Hooks', 'Delete branch').send()
-    }
     return github.deleteBranch(review.sourceBranch)
   } catch (e) {
     console.log(e.stack || e)
-
-    if (ua) {
-      ua.event('Hooks', 'Delete branch error').send()
-    }
 
     return Promise.reject(e)
   }

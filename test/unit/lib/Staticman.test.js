@@ -349,7 +349,7 @@ describe('Staticman interface', () => {
         checkSpam: mockCheckSpamFn
       }))
 
-      jest.mock('akismet', () => ({
+      jest.mock('../../../lib/Akismet', () => ({
         client: mockClientFn
       }))
 
@@ -394,7 +394,7 @@ describe('Staticman interface', () => {
         checkSpam: mockCheckSpamFn
       }))
 
-      jest.mock('akismet', () => ({
+      jest.mock('../../../lib/Akismet', () => ({
         client: mockClientFn
       }))
 
@@ -422,7 +422,7 @@ describe('Staticman interface', () => {
         checkSpam: mockCheckSpamFn
       }))
 
-      jest.mock('akismet', () => ({
+      jest.mock('../../../lib/Akismet', () => ({
         client: mockClientFn
       }))
 
