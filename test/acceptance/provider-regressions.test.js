@@ -72,19 +72,19 @@ function replyAppToken () {
 
 // #17: provider bodies can be null; webhook state and branch checks stay intact.
 test.each([
-  ['feature', false, false],
-  ['staticman_test', false, true],
-  ['staticman_test', true, true]
-])('signed webhook accepts nullable review body for %s (merged: %s)', async (branch, merged, deletes) => {
+  ['feature', false, false, 11],
+  ['staticman_test', false, true, 12],
+  ['staticman_test', true, true, 13]
+])('signed webhook accepts nullable review body for %s (merged: %s)', async (branch, merged, deletes, number) => {
   const scope = nock(github, { reqheaders: { authorization: 'token ' + legacyToken } })
-    .get(repoPath + '/pulls/12')
+    .get(repoPath + '/pulls/' + number)
     .reply(200, { title: 'Test review', body: null, state: 'closed', merged, head: { ref: branch }, base: { ref: 'main' } })
   if (deletes) scope.delete(repoPath + '/git/refs/heads/' + branch).reply(204)
   const payload = JSON.stringify({
-    number: 12,
+    number,
     action: 'closed',
     repository: { name: 'blog', owner: { login: 'demo' } },
-    pull_request: { head: { repo: { full_name: 'demo/blog' } } }
+    pull_request: { closed_at: '2026-01-01T00:00:00Z', merged, head: { repo: { full_name: 'demo/blog' } } }
   })
   const signature = 'sha256=' + createHmac('sha256', webhookSecret).update(payload).digest('hex')
   const response = await post('/v1/webhook', payload, {
