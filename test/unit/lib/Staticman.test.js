@@ -444,6 +444,23 @@ describe('Staticman interface', () => {
     })
   })
 
+  describe('authentication applies across API versions', () => {
+    test.each([
+      ['2', 'auth.required', 'GITHUB_AUTH_TOKEN_MISSING'],
+      ['3', 'githubAuth.required', 'AUTH_TOKEN_MISSING']
+    ])('v%s cannot bypass %s', async (version, flag, expected) => {
+      const Staticman = require('./../../../lib/Staticman')
+      const staticman = await new Staticman({ ...mockParameters, version: '2' })
+      staticman.parameters = { ...staticman.parameters, version }
+      staticman.options = {}
+      mockConfig.set('auth.required', false)
+      mockConfig.set('githubAuth.required', false)
+      mockConfig.set(flag, true)
+      staticman.siteConfig = mockConfig
+      await expect(staticman._checkAuth()).rejects.toEqual({ _smErrorCode: expected })
+    })
+  })
+
   describe('authentication ', () => {
     beforeEach(() => {
       mockConfig.set('auth.required', true)
@@ -456,7 +473,8 @@ describe('Staticman interface', () => {
       const options = {}
 
       const Staticman = require('./../../../lib/Staticman')
-      const staticman = await new Staticman(mockParameters)
+      const staticman = await new Staticman({ ...mockParameters, version: '2' })
+      staticman.parameters = { ...staticman.parameters, version: '3' }
 
       staticman.fields = fields
       staticman.options = options
@@ -470,7 +488,8 @@ describe('Staticman interface', () => {
       const options = {}
 
       const Staticman = require('./../../../lib/Staticman')
-      const staticman = await new Staticman(mockParameters)
+      const staticman = await new Staticman({ ...mockParameters, version: '2' })
+      staticman.parameters = { ...staticman.parameters, version: '3' }
 
       staticman.fields = fields
       staticman.options = options
@@ -491,7 +510,8 @@ describe('Staticman interface', () => {
       }
 
       const Staticman = require('./../../../lib/Staticman')
-      const staticman = await new Staticman(mockParameters)
+      const staticman = await new Staticman({ ...mockParameters, version: '2' })
+      staticman.parameters = { ...staticman.parameters, version: '3' }
 
       staticman.fields = fields
       staticman.options = options
@@ -522,7 +542,8 @@ describe('Staticman interface', () => {
       }
 
       const Staticman = require('./../../../lib/Staticman')
-      const staticman = await new Staticman(mockParameters)
+      const staticman = await new Staticman({ ...mockParameters, version: '2' })
+      staticman.parameters = { ...staticman.parameters, version: '3' }
 
       staticman.fields = fields
       staticman.options = options
@@ -555,7 +576,8 @@ describe('Staticman interface', () => {
       }
 
       const Staticman = require('./../../../lib/Staticman')
-      const staticman = await new Staticman(mockParameters)
+      const staticman = await new Staticman({ ...mockParameters, version: '2' })
+      staticman.parameters = { ...staticman.parameters, version: '3' }
 
       staticman.fields = fields
       staticman.options = options
@@ -586,7 +608,8 @@ describe('Staticman interface', () => {
       }
 
       const Staticman = require('./../../../lib/Staticman')
-      const staticman = await new Staticman(mockParameters)
+      const staticman = await new Staticman({ ...mockParameters, version: '2' })
+      staticman.parameters = { ...staticman.parameters, version: '3' }
 
       staticman.fields = fields
       staticman.options = options
@@ -619,7 +642,8 @@ describe('Staticman interface', () => {
       }
 
       const Staticman = require('./../../../lib/Staticman')
-      const staticman = await new Staticman(mockParameters)
+      const staticman = await new Staticman({ ...mockParameters, version: '2' })
+      staticman.parameters = { ...staticman.parameters, version: '3' }
 
       staticman.fields = fields
       staticman.options = options

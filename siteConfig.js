@@ -10,7 +10,7 @@ const schema = {
     default: []
   },
   allowedOrigins: {
-    doc: 'When allowedOrigins is defined, only requests sent from one of the domains listed will be accepted.',
+    doc: 'When nonempty, restrict supplied browser Origin to exact listed hostnames, hosts with ports, or full HTTP(S) origins. Requests without an Origin retain native-client compatibility.',
     docExample: 'allowedOrigins: ["localhost", "eduardoboucas.com"]',
     default: [],
     format: Array
@@ -102,7 +102,7 @@ const schema = {
       default: ''
     },
     required: {
-      doc: 'Whether GitHub Auth is required for an entry to be accepted. This is only included for backwards compatibility with the v2 API. For the v3 API, please use the `auth.required` option instead.',
+      doc: 'Whether GitHub Auth is required for an entry to be accepted. Legacy v2 flag; either this or auth.required requires authentication on both API versions.',
       format: Boolean,
       default: false
     }

@@ -4,9 +4,31 @@ const errorHandler = require('../lib/ErrorHandler')
 const reCaptcha = require('express-recaptcha')
 const Staticman = require('../lib/Staticman')
 
+// The server-wide origin policy is applied first. A site allowlist further
+// restricts browser-origin submissions; origin-less native clients stay compatible.
+function isSiteOriginAllowed (allowlist, origin) {
+  if (!origin || !allowlist.length) return true
+  let url
+  try {
+    url = new URL(origin)
+    if (!['http:', 'https:'].includes(url.protocol) || url.origin !== origin) return false
+  } catch (err) {
+    return false
+  }
+  return allowlist.some(item => {
+    if (typeof item !== 'string') return false
+    const value = item.trim().toLowerCase()
+    return value === url.origin.toLowerCase() || value === url.host.toLowerCase() || value === url.hostname.toLowerCase()
+  })
+}
+
 function checkRecaptcha (staticman, req) {
   return new Promise((resolve, reject) => {
     staticman.getSiteConfig().then(siteConfig => {
+      if (!isSiteOriginAllowed(siteConfig.get('allowedOrigins'), req.headers && req.headers.origin)) {
+        return reject(errorHandler('ORIGIN_NOT_ALLOWED'))
+      }
+
       if (!siteConfig.get('reCaptcha.enabled')) {
         return resolve(false)
       }
@@ -72,13 +94,13 @@ function process (staticman, req, res) {
 
 function sendResponse (res, data) {
   const error = data && data.err
-  const statusCode = error ? 500 : 200
+  const statusCode = error ? (error._smErrorCode === 'ORIGIN_NOT_ALLOWED' ? 403 : 500) : 200
 
   if (!error && data.redirect) {
     return res.redirect(data.redirect)
   }
 
-  if (error && data.redirectError) {
+  if (error && error._smErrorCode !== 'ORIGIN_NOT_ALLOWED' && data.redirectError) {
     return res.redirect(data.redirectError)
   }
 
@@ -133,6 +155,7 @@ module.exports = async (req, res, next) => {
     }))
 }
 
+module.exports.isSiteOriginAllowed = isSiteOriginAllowed
 module.exports.checkRecaptcha = checkRecaptcha
 module.exports.createConfigObject = createConfigObject
 module.exports.process = process

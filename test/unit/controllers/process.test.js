@@ -504,3 +504,20 @@ describe('Process controller', () => {
     })
   })
 })
+
+describe('site origin restrictions', () => {
+  const isSiteOriginAllowed = require('../../../controllers/process').isSiteOriginAllowed
+  test.each([
+    [['example.com'], 'https://example.com', true],
+    [['example.com'], 'https://example.com:8443', true],
+    [['https://example.com'], 'http://example.com', false],
+    [['https://example.com:8443'], 'https://example.com:8443', true],
+    [['https://example.com'], 'https://sub.example.com', false],
+    [['example.com'], 'https://example.com.invalid', false],
+    [['example.com'], 'null', false],
+    [['example.com'], undefined, true],
+    [[], 'https://another.invalid', true]
+  ])('matches exact site host or origin', (allowlist, origin, expected) => {
+    expect(isSiteOriginAllowed(allowlist, origin)).toBe(expected)
+  })
+})

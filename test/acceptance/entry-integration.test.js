@@ -14,7 +14,7 @@ const site = 'https://staging.example.invalid'
 const form = { fields: { name: 'Synthetic user', email: 'user@example.invalid', message: 'Integration test' }, options: { slug: 'test-post' } }
 const siteConfig = yaml.dump({
   'comments-staging': {
-    branch, allowedFields: ['name', 'email', 'message'], requiredFields: ['name', 'email', 'message'],
+    branch, allowedOrigins: [site], allowedFields: ['name', 'email', 'message'], requiredFields: ['name', 'email', 'message'],
     format: 'yaml', path: '_data/comments-staging/{options.slug}', filename: 'entry{@timestamp}', moderation: false,
     akismet: { enabled: true, author: 'name', authorEmail: 'email', content: 'message', type: 'comment' },
     transforms: { email: 'md5' }, generatedFields: { date: { type: 'date', options: { format: 'timestamp-seconds' } } }
@@ -26,7 +26,7 @@ const saved = {}
 const values = {
   githubToken: null, githubAppID: '12345',
   githubPrivateKey: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs1', format: 'pem' }),
-  'akismet.apiKey': 'synthetic-api-key', 'akismet.site': site, allowedOrigins: site
+  'akismet.apiKey': 'synthetic-api-key', 'akismet.site': site, allowedOrigins: site + ',https://other.invalid'
 }
 
 beforeAll(async () => {
@@ -96,4 +96,15 @@ test.each([['true', 200, 'IS_SPAM'], ['unavailable', 503, 'ERROR_PROCESSING_ENTR
   expect(response.status).toBe(500)
   expect(response.data).toMatchObject({ success: false, errorCode: code })
   for (const scope of [app, read, spam]) expect(scope.isDone()).toBe(true)
+})
+
+test.each(['v2', 'v3'])('site origin policy further restricts %s even when server allows the origin', async version => {
+  const app = mockProvider()
+  const read = mockConfig()
+  const url = version === 'v2' ? endpoint : endpoint.replace('/v2/entry/', '/v3/entry/github/')
+  const response = await axios.post(url, form, { headers: { Origin: 'https://other.invalid' }, validateStatus: () => true, proxy: false })
+  expect(response.status).toBe(403)
+  expect(response.data).toMatchObject({ success: false, errorCode: 'ORIGIN_NOT_ALLOWED' })
+  expect(app.isDone()).toBe(true)
+  expect(read.isDone()).toBe(true)
 })
