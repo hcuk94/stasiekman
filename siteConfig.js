@@ -4,7 +4,7 @@ const convict = require('convict')
 
 const schema = {
   allowedFields: {
-    doc: 'An array with the names of the allowed fields. If any of the fields sent is not part of this list, the entry will be discarded and an error will be thrown.',
+    doc: 'An array with the names of the allowed fields. Unlisted empty string controls are discarded for legacy form compatibility; other unlisted fields cause rejection.',
     docExample: 'allowedFields: ["name", "email", "message"]',
     format: Array,
     default: []
@@ -163,7 +163,7 @@ const schema = {
     default: 'Dear human,\n\nHere\'s a new entry for your approval. :tada:\n\nMerge the pull request to accept it, or close it to send it away.\n\n:heart: Your friend [Staticman](https://staticman.net) :muscle:\n\n---\n'
   },
   requiredFields: {
-    doc: 'An array with the names of the fields that must be supplies as part of an entry. If any of these is not present, the entry will be discarded and an error will be thrown.',
+    doc: 'An array with the names of the fields that must be supplies as part of an entry. Missing, null or empty/whitespace-only required values cause rejection; numeric zero is valid.',
     format: Array,
     default: []
   },
