@@ -3,6 +3,7 @@
 const errorHandler = require('../lib/ErrorHandler')
 const verifyRecaptcha = require('../lib/Recaptcha')
 const Staticman = require('../lib/Staticman')
+const { safeSiteUrl } = require('../lib/SafeSiteUrl')
 
 // The server-wide origin policy is applied first. A site allowlist further
 // restricts browser-origin submissions; origin-less native clients stay compatible.
@@ -22,9 +23,9 @@ function isSiteOriginAllowed (allowlist, origin) {
   })
 }
 
-function checkRecaptcha (staticman, req) {
+function checkRecaptcha (staticman, req, loadedSiteConfig) {
   return new Promise((resolve, reject) => {
-    staticman.getSiteConfig().then(siteConfig => {
+    Promise.resolve(loadedSiteConfig || staticman.getSiteConfig()).then(siteConfig => {
       if (!isSiteOriginAllowed(siteConfig.get('allowedOrigins'), req.headers && req.headers.origin)) {
         return reject(errorHandler('ORIGIN_NOT_ALLOWED'))
       }
@@ -77,7 +78,7 @@ function createConfigObject (apiVersion, property) {
   return remoteConfig
 }
 
-function process (staticman, req, res) {
+function process (staticman, req, res, allowedOrigins = []) {
   const fields = req.query.fields || req.body.fields
   const options = req.query.options || req.body.options || {}
 
@@ -85,21 +86,19 @@ function process (staticman, req, res) {
     sendResponse(res, {
       redirect: data.redirect,
       fields: data.fields
-    })
+    }, allowedOrigins)
   })
 }
 
-function sendResponse (res, data) {
+function sendResponse (res, data, allowedOrigins = []) {
   const error = data && data.err
   const statusCode = error ? (error._smErrorCode === 'ORIGIN_NOT_ALLOWED' ? 403 : 500) : 200
 
-  if (!error && data.redirect) {
-    return res.redirect(data.redirect)
-  }
+  const redirect = error
+    ? (error._smErrorCode === 'ORIGIN_NOT_ALLOWED' ? null : safeSiteUrl(data.redirectError, allowedOrigins))
+    : safeSiteUrl(data.redirect, allowedOrigins)
 
-  if (error && error._smErrorCode !== 'ORIGIN_NOT_ALLOWED' && data.redirectError) {
-    return res.redirect(data.redirectError)
-  }
+  if (redirect) return res.redirect(redirect)
 
   const payload = {
     success: !error
@@ -143,13 +142,18 @@ module.exports = async (req, res, next) => {
   staticman.setIp(req.ip || req.connection.remoteAddress)
   staticman.setUserAgent(req.headers['user-agent'])
 
-  return checkRecaptcha(staticman, req)
-    .then(usedRecaptcha => process(staticman, req, res))
-    .catch(err => sendResponse(res, {
+  let allowedOrigins = []
+  try {
+    const siteConfig = await staticman.getSiteConfig()
+    allowedOrigins = siteConfig.get('allowedOrigins')
+    await checkRecaptcha(staticman, req, siteConfig)
+    return await process(staticman, req, res, allowedOrigins)
+  } catch (err) {
+    return sendResponse(res, {
       err,
-      redirect: req.body.options && req.body.options.redirect,
-      redirectError: req.body.options && req.body.options.redirectError
-    }))
+      redirectError: options.redirectError
+    }, allowedOrigins)
+  }
 }
 
 module.exports.isSiteOriginAllowed = isSiteOriginAllowed
