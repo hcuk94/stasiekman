@@ -1198,10 +1198,10 @@ describe('Staticman interface', () => {
       mockConfig.set('filename', 'rating-{fields.score}')
       mockConfig.set('format', 'json')
       staticman.siteConfig = mockConfig
-      const values = { score: 0, flag: false, message: 'A     test('returns the given string with special placeholders replaced $ {fields.score} B' }
+      const values = { score: 0, flag: false, message: 'A $& $$ {fields.score} B' }
 
       expect(staticman._resolvePlaceholders('{fields.message} / {fields.score} / {fields.flag} / {fields.missing}', { fields: values }))
-        .toBe('A     test('returns the given string with special placeholders replaced $ {fields.score} B / 0 / false / ')
+        .toBe('A $& $$ {fields.score} B / 0 / false / ')
       expect(staticman._getNewFilePath(values)).toBe('data/rating-0.json')
     })
 
