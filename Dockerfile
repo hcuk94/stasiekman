@@ -1,4 +1,4 @@
-FROM node:24.24.0-bookworm-slim
+FROM node:26.15.1-bookworm-slim
 ENV NODE_ENV=production
 WORKDIR /app
 RUN chown node:node /app
