@@ -1,2 +1,10 @@
-node_modules/
-docker.env
+.git
+.github
+node_modules
+coverage
+.env*
+config*.json
+!package*.json
+*.pem
+*.key
+staticman_key*

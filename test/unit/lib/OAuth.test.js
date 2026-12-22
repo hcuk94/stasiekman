@@ -10,18 +10,17 @@ describe('OAuth access tokens', () => {
     const redirectUri = 'http://my-test-site.com'
 
     nock(/github\.com/)
-      .post('/login/oauth/access_token')
-      .query({
+      .post('/login/oauth/access_token', {
+        code,
         client_id: clientId,
         client_secret: clientSecret,
-        code,
         redirect_uri: redirectUri
       })
       .reply(200, {
         access_token: accessToken
       })
 
-    oauth.requestGitHubAccessToken(code, clientId, clientSecret, redirectUri)
+    return oauth.requestGitHubAccessToken(code, clientId, clientSecret, redirectUri)
       .then(token => expect(token).toEqual(accessToken))
   })
 
@@ -33,11 +32,10 @@ describe('OAuth access tokens', () => {
     const redirectUri = 'http://my-test-site.com'
 
     nock(/gitlab\.com/)
-      .post('/oauth/token')
-      .query({
+      .post('/oauth/token', {
+        code,
         client_id: clientId,
         client_secret: clientSecret,
-        code,
         grant_type: 'authorization_code',
         redirect_uri: redirectUri
       })
@@ -45,7 +43,7 @@ describe('OAuth access tokens', () => {
         access_token: accessToken
       })
 
-    oauth.requestGitLabAccessToken(code, clientId, clientSecret, redirectUri)
+    return oauth.requestGitLabAccessToken(code, clientId, clientSecret, redirectUri)
       .then(token => expect(token).toEqual(accessToken))
   })
 })

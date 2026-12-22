@@ -7,7 +7,7 @@ beforeEach(() => {
   res = helpers.getMockResponse()
 
   jest.resetModules()
-  jest.unmock('@octokit/rest')
+  jest.unmock('../../../lib/GitHubApi')
 })
 
 describe('Connect controller', () => {
@@ -25,7 +25,7 @@ describe('Connect controller', () => {
       ]
     }))
 
-    jest.mock('@octokit/rest', () =>
+    jest.mock('../../../lib/GitHubApi', () =>
       _ => ({
         authenticate: jest.fn(),
         repos: {
@@ -58,7 +58,7 @@ describe('Connect controller', () => {
       ]
     }))
 
-    jest.mock('@octokit/rest', () =>
+    jest.mock('../../../lib/GitHubApi', () =>
       _ => ({
         authenticate: jest.fn(),
         repos: {
@@ -86,7 +86,7 @@ describe('Connect controller', () => {
       }
     }))
 
-    jest.mock('@octokit/rest', () =>
+    jest.mock('../../../lib/GitHubApi', () =>
       _ => ({
         authenticate: jest.fn(),
         repos: {

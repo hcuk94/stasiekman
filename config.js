@@ -2,6 +2,7 @@
 
 const convict = require('convict')
 const path = require('path')
+const fs = require('fs')
 
 const schema = {
   akismet: {
@@ -10,12 +11,14 @@ const schema = {
       docExample: 'http://yourdomain.com',
       format: String,
       default: null,
+      nullable: true,
       env: 'AKISMET_SITE'
     },
     apiKey: {
       doc: 'API key to be used with Akismet.',
       format: String,
       default: null,
+      nullable: true,
       env: 'AKISMET_API_KEY'
     }
   },
@@ -25,6 +28,7 @@ const schema = {
       docExample: 'uaTrackingId: "UA-XXXX-XX"',
       format: String,
       default: null,
+      nullable: true,
       env: 'UA_TRACKING_ID'
     }
   },
@@ -33,6 +37,7 @@ const schema = {
       doc: 'Mailgun API key to be used for email notifications. Will be overridden by a `notifications.apiKey` parameter in the site config, if one is set.',
       format: String,
       default: null,
+      nullable: true,
       env: 'EMAIL_API_KEY'
     },
     domain: {
@@ -64,6 +69,7 @@ const schema = {
     doc: 'ID of the GitHub App.',
     format: String,
     default: null,
+    nullable: true,
     env: 'GITHUB_APP_ID'
   },
   githubBaseUrl: {
@@ -76,12 +82,21 @@ const schema = {
     doc: 'Private key for the GitHub App.',
     format: String,
     default: null,
+    nullable: true,
     env: 'GITHUB_PRIVATE_KEY'
+  },
+  githubWebhookSecret: {
+    doc: 'Shared secret for validating GitHub webhook signatures. Leave unset to disable webhook processing.',
+    format: String,
+    default: null,
+    nullable: true,
+    env: 'GITHUB_WEBHOOK_SECRET'
   },
   githubToken: {
     doc: 'Access token to the GitHub account (legacy)',
     format: String,
     default: null,
+    nullable: true,
     env: 'GITHUB_TOKEN'
   },
   gitlabAccessTokenUri: {
@@ -100,12 +115,13 @@ const schema = {
     doc: 'Access token to the GitLab account being used to push files with.',
     format: String,
     default: null,
+    nullable: true,
     env: 'GITLAB_TOKEN'
   },
   port: {
     doc: 'The port to bind the application to.',
     format: 'port',
-    default: 0,
+    default: 3000,
     env: 'PORT'
   },
   rsaPrivateKey: {
@@ -113,6 +129,7 @@ const schema = {
     docExample: 'rsaPrivateKey: "-----BEGIN RSA PRIVATE KEY-----\\nkey\\n-----END RSA PRIVATE KEY-----"',
     format: String,
     default: null,
+    nullable: true,
     env: 'RSA_PRIVATE_KEY'
   },
   logging: {
@@ -120,24 +137,20 @@ const schema = {
       doc: 'Slack webhook URL to pipe log output to',
       format: String,
       default: null,
+      nullable: true,
       env: 'SLACK_WEBHOOK'
     }
   }
 }
 
-let config
-
+const config = convict(schema)
+const fileName = path.join(__dirname, 'config.' + config.get('env') + '.json')
 try {
-  config = convict(schema)
-
-  const fileName = 'config.' + config.get('env') + '.json'
-
-  config.loadFile(path.join(__dirname, fileName))
-  config.validate()
-
-  console.log('(*) Local config file loaded')
-} catch (e) {
-
+  if (fs.existsSync(fileName)) config.loadFile(fileName)
+  config.validate({ allowed: 'strict' })
+} catch (err) {
+  // Configuration errors may include secret values; never echo them.
+  throw new Error('Invalid Stasiekman configuration')
 }
 
 module.exports = config

@@ -1,8 +1,8 @@
 const bodyParser = require('body-parser')
 const config = require('./config')
 const express = require('express')
-const ExpressBrute = require('express-brute')
-const GithubWebHook = require('express-github-webhook')
+const { rateLimit } = require('express-rate-limit')
+const { createHmac, timingSafeEqual } = require('crypto')
 const objectPath = require('object-path')
 
 class StaticmanAPI {
@@ -17,22 +17,28 @@ class StaticmanAPI {
     }
 
     this.server = express()
+    this.initialiseWebhookHandler()
     this.server.use(bodyParser.json())
     this.server.use(bodyParser.urlencoded({
       extended: true
       // type: '*'
     }))
 
-    this.initialiseWebhookHandler()
     this.initialiseCORS()
     this.initialiseBruteforceProtection()
     this.initialiseRoutes()
   }
 
   initialiseBruteforceProtection () {
-    const store = new ExpressBrute.MemoryStore()
-
-    this.bruteforce = new ExpressBrute(store)
+    this.bruteforce = {
+      prevent: rateLimit({
+        windowMs: 60 * 1000,
+        limit: 10,
+        standardHeaders: 'draft-7',
+        legacyHeaders: false,
+        message: { success: false, errorCode: 'RATE_LIMITED' }
+      })
+    }
   }
 
   initialiseCORS () {
@@ -104,13 +110,28 @@ class StaticmanAPI {
   }
 
   initialiseWebhookHandler () {
-    const webhookHandler = GithubWebHook({
-      path: '/v1/webhook'
+    this.server.post('/v1/webhook', express.raw({ type: 'application/json', limit: '100kb' }), async (req, res) => {
+      const secret = config.get('githubWebhookSecret')
+      if (!secret) return res.status(503).send({ success: false })
+      const signature = req.get('x-hub-signature-256') || ''
+      if (!Buffer.isBuffer(req.body) || !/^sha256=[a-f0-9]{64}$/.test(signature)) return res.status(401).send({ success: false })
+      const expected = 'sha256=' + createHmac('sha256', secret).update(req.body).digest('hex')
+      if (!timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return res.status(401).send({ success: false })
+      if (req.get('x-github-event') !== 'pull_request') return res.sendStatus(204)
+      let data
+      try {
+        data = JSON.parse(req.body.toString('utf8'))
+      } catch (err) {
+        return res.status(400).send({ success: false })
+      }
+      if (!data || !data.repository || !data.repository.owner || !data.repository.owner.login || !data.repository.name) return res.status(400).send({ success: false })
+      try {
+        await this.controllers.handlePR(data.repository.name, data)
+        return res.sendStatus(204)
+      } catch (err) {
+        return res.status(500).send({ success: false })
+      }
     })
-
-    webhookHandler.on('pull_request', this.controllers.handlePR)
-
-    this.server.use(webhookHandler)
   }
 
   requireApiVersion (versions) {
@@ -147,7 +168,7 @@ class StaticmanAPI {
 
   requireParams (params) {
     return function (req, res, next) {
-      let missingParams = []
+      const missingParams = []
 
       params.forEach(param => {
         if (

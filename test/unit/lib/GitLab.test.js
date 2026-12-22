@@ -26,7 +26,7 @@ describe('GitLab interface', () => {
 
   test('authenticates with the GitLab API using a personal access token', () => {
     const mockConstructor = jest.fn()
-    jest.mock('gitlab/dist/es5', () => {
+    jest.mock('../../../lib/GitLabApi', () => {
       return {
         default: class {
           constructor (params) {
@@ -47,7 +47,7 @@ describe('GitLab interface', () => {
 
   test('authenticates with the GitLab API using an OAuth token', () => {
     const mockConstructor = jest.fn()
-    jest.mock('gitlab/dist/es5', () => {
+    jest.mock('../../../lib/GitLabApi', () => {
       return {
         default: class {
           constructor (params) {
@@ -82,7 +82,7 @@ describe('GitLab interface', () => {
         content: btoa(fileContents)
       }))
 
-      jest.mock('gitlab/dist/es5', () => {
+      jest.mock('../../../lib/GitLabApi', () => {
         return {
           default: function () {
             return {
@@ -108,7 +108,7 @@ describe('GitLab interface', () => {
       const filePath = 'path/to/file.yml'
       const mockShowRepoFile = jest.fn(() => Promise.reject()) // eslint-disable-line prefer-promise-reject-errors
 
-      jest.mock('gitlab/dist/es5', () => {
+      jest.mock('../../../lib/GitLabApi', () => {
         return {
           default: function () {
             return {
@@ -144,7 +144,7 @@ describe('GitLab interface', () => {
         content: btoa(fileContents)
       }))
 
-      jest.mock('gitlab/dist/es5', () => {
+      jest.mock('../../../lib/GitLabApi', () => {
         return {
           default: function () {
             return {
@@ -170,12 +170,12 @@ describe('GitLab interface', () => {
 
     test('reads a YAML file and returns its parsed contents', () => {
       const filePath = 'path/to/file.yml'
-      const parsedConfig = yaml.safeLoad(sampleData.config1, 'utf8')
+      const parsedConfig = yaml.load(sampleData.config1)
       const mockShowRepoFile = jest.fn(() => Promise.resolve({
         content: btoa(sampleData.config1)
       }))
 
-      jest.mock('gitlab/dist/es5', () => {
+      jest.mock('../../../lib/GitLabApi', () => {
         return {
           default: function () {
             return {
@@ -199,14 +199,14 @@ describe('GitLab interface', () => {
     })
 
     test('reads a YAML file and returns its parsed and raw contents if `getFullResponse` is `true`', () => {
-      const parsedConfig = yaml.safeLoad(sampleData.config1, 'utf8')
+      const parsedConfig = yaml.load(sampleData.config1)
       const fileContents = {
         content: btoa(sampleData.config1)
       }
       const filePath = 'path/to/file.yml'
       const mockShowRepoFile = jest.fn(() => Promise.resolve(fileContents))
 
-      jest.mock('gitlab/dist/es5', () => {
+      jest.mock('../../../lib/GitLabApi', () => {
         return {
           default: function () {
             return {
@@ -229,12 +229,12 @@ describe('GitLab interface', () => {
 
     test('reads a JSON file and returns its parsed contents', () => {
       const filePath = 'path/to/file.json'
-      const parsedConfig = yaml.safeLoad(sampleData.config2, 'utf8')
+      const parsedConfig = yaml.load(sampleData.config2)
       const mockShowRepoFile = jest.fn(() => Promise.resolve({
         content: btoa(sampleData.config2)
       }))
 
-      jest.mock('gitlab/dist/es5', () => {
+      jest.mock('../../../lib/GitLabApi', () => {
         return {
           default: function () {
             return {
@@ -259,10 +259,10 @@ describe('GitLab interface', () => {
         content: btoa(sampleData.config2)
       }
       const filePath = 'path/to/file.json'
-      const parsedConfig = yaml.safeLoad(sampleData.config2, 'utf8')
+      const parsedConfig = yaml.load(sampleData.config2)
       const mockShowRepoFile = jest.fn(() => Promise.resolve(fileContents))
 
-      jest.mock('gitlab/dist/es5', () => {
+      jest.mock('../../../lib/GitLabApi', () => {
         return {
           default: function () {
             return {
@@ -294,7 +294,7 @@ describe('GitLab interface', () => {
       }
       const mockCreateRepoFile = jest.fn(() => Promise.resolve(null))
 
-      jest.mock('gitlab/dist/es5', () => {
+      jest.mock('../../../lib/GitLabApi', () => {
         return {
           default: function () {
             return {
@@ -332,7 +332,7 @@ describe('GitLab interface', () => {
       () => {
         const mockCreateRepoFile = jest.fn(() => Promise.resolve(null))
 
-        jest.mock('gitlab/dist/es5', () => {
+        jest.mock('../../../lib/GitLabApi', () => {
           return {
             default: function () {
               return {
@@ -369,7 +369,7 @@ describe('GitLab interface', () => {
     )
 
     test('returns an error object if the save operation fails', () => {
-      jest.mock('gitlab/dist/es5', () => {
+      jest.mock('../../../lib/GitLabApi', () => {
         return {
           default: function () {
             return {
@@ -426,7 +426,7 @@ describe('GitLab interface', () => {
           }
         }))
 
-        jest.mock('gitlab/dist/es5', () => {
+        jest.mock('../../../lib/GitLabApi', () => {
           return {
             default: function () {
               return {
@@ -475,7 +475,7 @@ describe('GitLab interface', () => {
     )
 
     test('returns an error if any of the API calls fail', () => {
-      jest.mock('gitlab/dist/es5', () => {
+      jest.mock('../../../lib/GitLabApi', () => {
         return {
           default: function () {
             return {
@@ -523,7 +523,7 @@ describe('GitLab interface', () => {
         name: 'John Doe'
       }
 
-      jest.mock('gitlab/dist/es5', () => {
+      jest.mock('../../../lib/GitLabApi', () => {
         return {
           default: function () {
             return {
@@ -544,7 +544,7 @@ describe('GitLab interface', () => {
     })
 
     test('throws an error if unable to retrieve the current unauthenticated user', () => {
-      jest.mock('gitlab/dist/es5', () => {
+      jest.mock('../../../lib/GitLabApi', () => {
         return {
           default: function () {
             return {

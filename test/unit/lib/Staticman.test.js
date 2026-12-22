@@ -349,7 +349,7 @@ describe('Staticman interface', () => {
         checkSpam: mockCheckSpamFn
       }))
 
-      jest.mock('akismet', () => ({
+      jest.mock('../../../lib/Akismet', () => ({
         client: mockClientFn
       }))
 
@@ -394,7 +394,7 @@ describe('Staticman interface', () => {
         checkSpam: mockCheckSpamFn
       }))
 
-      jest.mock('akismet', () => ({
+      jest.mock('../../../lib/Akismet', () => ({
         client: mockClientFn
       }))
 
@@ -422,7 +422,7 @@ describe('Staticman interface', () => {
         checkSpam: mockCheckSpamFn
       }))
 
-      jest.mock('akismet', () => ({
+      jest.mock('../../../lib/Akismet', () => ({
         client: mockClientFn
       }))
 
@@ -635,7 +635,7 @@ describe('Staticman interface', () => {
     })
   })
 
-  describe('authentication v2', async () => {
+  describe('authentication v2', () => {
     beforeEach(() => {
       mockConfig.set('githubAuth.required', true)
     })
@@ -826,8 +826,8 @@ describe('Staticman interface', () => {
 
       return staticman1._createFile(fields).then(file1 => {
         return staticman2._createFile(fields).then(file2 => {
-          expect(file1).toBe(yaml.safeDump(fields))
-          expect(file2).toBe(yaml.safeDump(fields))
+          expect(file1).toBe(yaml.dump(fields))
+          expect(file2).toBe(yaml.dump(fields))
         })
       })
     })
@@ -1010,6 +1010,21 @@ describe('Staticman interface', () => {
       const filePath2 = staticman2._getNewFilePath(fields)
 
       expect(filePath1).toBe(filePath2)
+    })
+
+    test('rejects unsafe data file paths while preserving valid nested paths', async () => {
+      const Staticman = require('../../../lib/Staticman')
+      const staticman = await new Staticman(mockParameters)
+      mockConfig.set('filename', 'comment')
+      mockConfig.set('format', 'yaml')
+      mockConfig.set('path', '_data/comments/{options.slug}')
+      staticman.siteConfig = mockConfig
+      staticman.options = { slug: 'nested/post' }
+      expect(staticman._getNewFilePath({})).toBe('_data/comments/nested/post/comment.yml')
+      for (const slug of ['..', '.', 'bad//path', '.git', '.github']) {
+        staticman.options = { slug }
+        expect(() => staticman._getNewFilePath({})).toThrow()
+      }
     })
 
     test('resolves placeholders in the filename and path', async () => {

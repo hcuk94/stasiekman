@@ -1,6 +1,6 @@
 {
-  "gitlabToken": "YOUR_GITLAB_TOKEN",
-  "githubToken": "YOUR_GITHUB_TOKEN",
-  "rsaPrivateKey": "-----BEGIN RSA PRIVATE KEY-----YOUR_KEY-----END RSA PRIVATE KEY-----",
-  "port": 80
+  "githubToken": null,
+  "gitlabToken": null,
+  "rsaPrivateKey": "-----BEGIN RSA PRIVATE KEY-----\nREPLACE_WITH_YOUR_GENERATED_PRIVATE_KEY\n-----END RSA PRIVATE KEY-----",
+  "port": 3000
 }

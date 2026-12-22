@@ -1,11 +1,8 @@
 'use strict'
 
-const path = require('path')
-const config = require(path.join(__dirname, '/../config'))
 const errorHandler = require('../lib/ErrorHandler')
 const reCaptcha = require('express-recaptcha')
 const Staticman = require('../lib/Staticman')
-const universalAnalytics = require('universal-analytics')
 
 function checkRecaptcha (staticman, req) {
   return new Promise((resolve, reject) => {
@@ -48,7 +45,7 @@ function checkRecaptcha (staticman, req) {
 }
 
 function createConfigObject (apiVersion, property) {
-  let remoteConfig = {}
+  const remoteConfig = {}
 
   if (apiVersion === '1') {
     remoteConfig.file = '_config.yml'
@@ -62,9 +59,6 @@ function createConfigObject (apiVersion, property) {
 }
 
 function process (staticman, req, res) {
-  const ua = config.get('analytics.uaTrackingId')
-    ? universalAnalytics(config.get('analytics.uaTrackingId'))
-    : null
   const fields = req.query.fields || req.body.fields
   const options = req.query.options || req.body.options || {}
 
@@ -73,10 +67,6 @@ function process (staticman, req, res) {
       redirect: data.redirect,
       fields: data.fields
     })
-
-    if (ua) {
-      ua.event('Entries', 'New entry').send()
-    }
   })
 }
 
@@ -92,7 +82,7 @@ function sendResponse (res, data) {
     return res.redirect(data.redirectError)
   }
 
-  let payload = {
+  const payload = {
     success: !error
   }
 

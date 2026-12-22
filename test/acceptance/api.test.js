@@ -273,3 +273,44 @@ describe('Entry endpoint', () => {
     }
   })
 })
+
+
+describe('Rate limiter', () => {
+  test('responds with a structured 429 after repeated invalid entry attempts', async () => {
+    for (let i = 0; i < 12; i++) {
+      try {
+        await request({ method: 'POST', uri: '/v9/entry/test/repo/main/comments' })
+      } catch (error) {
+        if (error.statusCode === 429) {
+          expect(JSON.parse(error.error)).toEqual({ success: false, errorCode: 'RATE_LIMITED' })
+          return
+        }
+      }
+    }
+    throw new Error('Rate limit was not applied')
+  })
+})
+
+describe('Signed webhook', () => {
+  const { createHmac } = require('crypto')
+  const payload = JSON.stringify({ hook: 'ping' })
+  const webhook = signature => request({
+    uri: '/v1/webhook', method: 'POST', body: payload,
+    headers: { 'content-type': 'application/json', 'x-github-event': 'ping', 'x-hub-signature-256': signature }
+  })
+  const initial = config.get('githubWebhookSecret')
+  afterEach(() => config.set('githubWebhookSecret', initial))
+
+  test('disables processing without an operator-supplied secret', async () => {
+    config.set('githubWebhookSecret', null)
+    await expect(webhook('')).rejects.toMatchObject({ statusCode: 503 })
+  })
+  test('authenticates signed requests and rejects absent/bad signatures', async () => {
+    const secret = 'unit-test-only-secret'
+    config.set('githubWebhookSecret', secret)
+    await expect(webhook('')).rejects.toMatchObject({ statusCode: 401 })
+    await expect(webhook('sha256=' + '0'.repeat(64))).rejects.toMatchObject({ statusCode: 401 })
+    const signature = 'sha256=' + createHmac('sha256', secret).update(payload).digest('hex')
+    await expect(webhook(signature)).resolves.toBe('')
+  })
+})

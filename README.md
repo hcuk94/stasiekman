@@ -1,87 +1,62 @@
 # Stasiekman
 
-**Development status: not production-ready. Do not deploy the inherited runtime or install dependencies with production credentials.** This fork starts from the legacy [Staticman project](https://github.com/eduardoboucas/staticman), originally created by Eduardo Bouças and contributors. Its MIT licence and upstream Git history are retained. We are working towards a supported Node.js runtime and refreshed dependencies, automated tests, security review, reproducible container builds and generic documentation before any production release.
+An independent, MIT-licensed fork of [Staticman](https://github.com/eduardoboucas/staticman), originally created by Eduardo Bouças and its contributors. It accepts form submissions and writes YAML, JSON or front matter files into Git-backed websites. You keep your existing static site, comments, repository and publishing workflow; no comment database is required.
 
-Stasiekman will preserve Staticman's Git-backed comment submission API and YAML/JSON data files. Existing comments in site repositories are not migrated or altered. Compatibility claims will be limited to tested workflows. No release or public container image exists yet.
+**Development preview only.** This repository is working towards a supported release. Do not expose the service to the Internet or supply live credentials until the release-specific security and integration verification is complete. The original licence and commit history are preserved. No production image is published yet.
 
-## Legacy documentation (for historical reference only)
+## Deploy on your own infrastructure
 
-> Static sites with superpowers
+Once a supported release is available, use any of the following options. Docker Compose is recommended because it keeps runtime configuration and restart behavior explicit. All examples use an isolated instance and bind port 8080 to loopback; publish through your own HTTPS reverse proxy only when ready.
 
-## Introduction
+1. Clone this repository and select a verified release or commit.
+2. Copy `config.sample.json` to `config.production.json` (not tracked by Git). Set `port` to 3000; provide a dedicated RSA private key in PEM format as the JSON `rsaPrivateKey` value, escaping line breaks as `\n`. Generate an operator-owned key with `openssl genrsa -traditional -out staticman_key 3072`; retain it securely and never commit it. Do not replace an existing deployment's encryption key until all encrypted site configuration has been migrated.
+3. Select a Git provider and use a narrowly scoped bot credential; do not reuse a personal or administrative token. For GitHub v3, supply `githubAppID` (as a string) and `githubPrivateKey` from a GitHub App installed only in relevant repositories. For legacy v1/v2, use a dedicated `githubToken`; for GitLab use a limited `gitlabToken`. Supply the required Git provider settings only. Add Akismet configuration if the site enables spam filtering, and Mailgun settings if it enables subscriptions. Set `githubWebhookSecret` if using GitHub moderation webhooks. Credentials can alternatively be injected through the environment variables defined in `config.js`.
+4. Keep server configuration readable by the container service user (UID 1000 in the official image), not world-readable, and mount it read-only. If running without Docker, restrict file permissions to the service account.
 
-Staticman is a Node.js application that receives user-generated content and uploads it as data files to a GitHub and/or GitLab repository. In practice, this allows you to have dynamic content (e.g. blog post comments) as part of a fully static website, as long as your site automatically deploys on every push to GitHub and/or GitLab, as seen on [GitHub Pages](https://pages.github.com/), [GitLab Pages](https://about.gitlab.com/product/pages/), [Netlify](http://netlify.com/) and others.
+### Docker Compose (recommended)
 
-It consists of a small web service that handles the `POST` requests from your forms, runs various forms of validation and manipulation defined by you and finally pushes them to your repository as data files. You can choose to enable moderation, which means files will be pushed to a separate branch and a pull request will be created for your approval, or disable it completely, meaning that files will be pushed to the main branch automatically.
-
-You can download and run the Staticman API on your own infrastructure. The easiest way to get a personal Staticman API instance up and running is to use the free tier of Heroku. If deploying to Heroku you can simply click the button below and enter your config variables directly into Heroku as environment variables.
-
-[![Deploy](https://www.herokucdn.com/deploy/button.svg)](https://heroku.com/deploy)
-
-## Requirements
-
-- Node.js 8.11.3+
-- npm
-- A [personal access token](https://help.github.com/articles/creating-a-personal-access-token-for-the-command-line/) for the GitHub and/or GitLab account you want to run Staticman with
-- An RSA key in PEM format
-
-## Setting up the server on your own infrastructure
-NOTE: The below steps are not required if deploying to Heroku. To deploy to Heroku, click the above deploy button and enter your configuration variables in the Heroku Dashboard.
-
-- Clone the repository and install the dependencies via npm.
-
-  ```
-  git clone git@github.com:eduardoboucas/staticman.git
-  cd staticman
-  npm install
-  ```
-
-- Create a development config file from the sample file.
-
-  ```
-  cp config.sample.json config.development.json
-  ```
-
-- Edit the newly-created config file with your GitHub and/or GitLab access token, SSH private key and the port to run the server. Click [here](https://staticman.net/docs/api) for the list of available configuration parameters.
-
-- Start the server.
-
-  ```
-  npm start
-  ```
-
-Each environment, determined by the `NODE_ENV` environment variable, requires its own configuration file. When you're ready to push your Staticman API live, create a `config.production.json` file before deploying.
-
-Check [this guide](docs/docker.md) if you're using Docker.
-
-## Setting up a repository
-
-Staticman runs as a bot using a GitHub and/or GitLab account, as opposed to accessing your account using the traditional OAuth flow. This means that you can give it access to just the repositories you're planning on using it on, instead of exposing all your repositories.
-
-To add Staticman to a repository, you need to add the bot as a collaborator with write access to the repository and ask the bot to accept the invite by firing a `GET` request to this URL:
-
-```
-http://your-staticman-url/v2/connect/GITHUB-USERNAME/GITHUB-REPOSITORY
+```sh
+docker compose build
+docker compose up -d
+docker compose logs -f stasiekman
 ```
 
-## Site configuration
+### Standalone Docker
 
-Staticman will look for a config file. For the deprecated `v1` endpoints, this is a  `_config.yml` with a `staticman` property inside; for `v2` endpoints, Staticman looks for a `staticman.yml` file at the root of the repository.
+```sh
+docker build -t stasiekman:local .
+docker run -d --name stasiekman --restart unless-stopped \
+  -p 127.0.0.1:8080:3000 \
+  --mount type=bind,src="$(pwd)/config.production.json",dst=/app/config.production.json,readonly \
+  stasiekman:local
+```
 
-For a list of available configuration parameters, please refer to the [documentation page](https://staticman.net/docs/configuration).
+### Plain Node.js/npm
 
-## Development
+Install Node.js 24 LTS and npm 11 or later. Use an unprivileged service account, set `PORT=3000` if not provided in the config, and use a supervisor (for example systemd) to restart the application if necessary.
 
-Would you like to contribute to Staticman? That's great! Here's how:
+```sh
+npm ci --omit=dev --ignore-scripts
+NODE_ENV=production npm start
+```
 
-1. Read the [contributing guidelines](CONTRIBUTING.md)
-1. Pull the repository and start hacking
-1. Make sure tests are passing by running `npm test`
-1. Send a pull request and celebrate
+For the plain Node process, restrict access to the listening port using host networking/firewall configuration. In every deployment, configure your reverse proxy to terminate TLS, cap request sizes, rate-limit abuse and forward only intended requests. Do not assume CORS or an API key alone prevents abuse; enable comment moderation or anti-spam where appropriate. Keep upstream credentials separate from encryption and webhook credentials.
 
-## Useful links
+## Existing sites and API compatibility
 
-- [Detailed Site and API Setup Guide](https://travisdowns.github.io/blog/2020/02/05/now-with-comments.html)
-- [Improving Static Comments with Jekyll & Staticman](https://mademistakes.com/articles/improving-jekyll-static-comments/)
-- [Hugo + Staticman: Nested Replies and E-mail Notifications](https://networkhobo.com/2017/12/30/hugo-staticman-nested-replies-and-e-mail-notifications/)
-- [Guide on How to Setup Staticman with Gatsby](https://github.com/jovil/gatsby-staticman-example)
+- Current v2 form submissions retain `POST /v2/entry/{owner}/{repository}/{branch}/{property}`.
+- v3 supports `POST /v3/entry/{service}/{owner}/{repository}/{branch}/{property}`, where service is `github` or `gitlab`.
+- Site config remains `staticman.yml` (see `staticman.sample.yml`). Existing moderation, formatting, path templates, transforms and spam filters are retained subject to release-specific tests. Submitted comments already committed in your repository are not changed.
+- A GitHub moderation webhook must use a per-instance shared secret and SHA-256 signatures; processing is disabled without `GITHUB_WEBHOOK_SECRET`. See [migration notes](docs/modernization.md).
+
+For a migration, keep the old deployment and keys available, deploy the candidate to an isolated address, use a test repository/staging branch, verify a valid submission produces the intended data file and authentication, spam rejection, failure handling, and moderation work; then update your reverse proxy or form endpoint. Never test against production with an unverified build.
+
+## Development and contribution
+
+```sh
+npm ci --ignore-scripts
+npm test -- --runInBand
+npm audit --omit=dev
+```
+
+Use synthetic test configuration and mocked provider APIs. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). No proprietary hosting platform is required.

@@ -1,29 +1,11 @@
 # Running on Docker
 
-With Docker, it's easy to run Staticman on any environment without downloading, configuring or installing anything manually on your host other than Docker and Docker Compose.
+Stasiekman is designed to run on infrastructure you control; see the README for configuration, Docker Compose (recommended), standalone Docker and plain Node options. No vendor-specific orchestration service is required. The image runs as the unprivileged `node` user, builds from the lockfile, and excludes keys and runtime configuration.
 
-First, you need to install [Docker](https://docs.docker.com/engine/installation/) and [Docker Compose](https://docs.docker.com/compose/install/).
+For a separate development instance, create `config.development.json` using synthetic credentials and run:
 
-## Production
-
-In production mode, the project source is imported and dependencies installed to the container.
-
-To start the service:  
-
-```shell
-docker-compose up
+```sh
+docker compose -f docker-compose.development.yml up --build
 ```
 
-## Development
-
-In development mode, the source code is mounted from the host. You can see any changes you made in the sources by simply restarting the container.
-
-To start the service: 
-
-```shell 
-docker-compose -f docker-compose.development.yml up
-```
-
-## Usage
-
-Use your IP address or `localhost` as the Staticman API address.
+The development instance is bound to `127.0.0.1:8081`. Run tests directly with `npm ci --ignore-scripts` and `npm test -- --runInBand`. Do not expose this instance or credentials to public traffic. Before production deployment, use a verified release and put TLS and rate limiting in front of the API.
