@@ -19,7 +19,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Native CommonJS dependency smoke test
         run: |
-          node -e "const assert = require('node:assert/strict'); const uuid = require('uuid'); const id = uuid.v1(); assert(uuid.validate(id)); assert.equal(uuid.version(id), 1); const {markdownTable} = require('markdown-table'); assert(markdownTable([['Field','Content'],['name','example']]).includes('example')); require('./lib/Staticman')"
+          node -e "const assert = require('node:assert/strict'); const uuid = require('uuid'); const id = uuid.v1(); assert(uuid.validate(id)); assert.equal(uuid.version(id), 1); const {markdownTable} = require('markdown-table'); assert(markdownTable([['Field','Content'],['name','example']]).includes('example')); process.env.RSA_PRIVATE_KEY = require('node:crypto').generateKeyPairSync('rsa', {modulusLength: 2048, privateKeyEncoding: {type: 'pkcs1', format: 'pem'}, publicKeyEncoding: {type: 'pkcs1', format: 'pem'}}).privateKey; require('./lib/Staticman')"
       - run: npm test -- --runInBand
       - run: docker build -t stasiekman-ci:local .
   production-audit:
