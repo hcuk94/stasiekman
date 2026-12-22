@@ -79,6 +79,10 @@ jobs:
           assert.equal(markdownTable([['Field', 'Content'], ['a', 'foo'], ['b', 'bar']]), '| Field | Content |\n| ----- | ------- |\n| a     | foo     |\n| b     | bar     |')
           console.log('Native CommonJS dependency imports pass')
           NODE
+      - name: Adapt the removed Jest matcher alias in the test only
+        run: |
+          grep -n 'toThrowError' test/unit/lib/GitLab.test.js
+          sed -i 's/\.toThrowError(/.toThrow(/g' test/unit/lib/GitLab.test.js
       - run: ./node_modules/.bin/standard
       - name: Full suite using Jest native ESM bridge
         run: node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand
