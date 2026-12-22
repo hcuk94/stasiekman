@@ -107,7 +107,9 @@ module.exports = async (repo, data) => {
   const pr = data.pull_request || {}
   const closedAt = typeof pr.closed_at === 'string' &&
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(pr.closed_at) &&
-    Number.isFinite(Date.parse(pr.closed_at)) ? pr.closed_at : null
+    Number.isFinite(Date.parse(pr.closed_at))
+    ? pr.closed_at
+    : null
   const merged = typeof pr.merged === 'boolean' ? pr.merged : null
   const key = JSON.stringify([data.repository.owner.login, data.repository.name, data.number, closedAt, merged])
   const current = deliveries.get(key)
