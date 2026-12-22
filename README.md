@@ -1,6 +1,10 @@
-<img src="logo.png" width="300">
+# Stasiekman
 
-# Staticman [![coverage](https://img.shields.io/badge/coverage-81%25-yellow.svg?style=flat)](https://github.com/eduardoboucas/staticman) [![Build Status](https://travis-ci.org/eduardoboucas/staticman.svg?branch=master)](https://travis-ci.org/eduardoboucas/staticman) [![JavaScript Style Guide](https://img.shields.io/badge/code_style-standard-brightgreen.svg)](https://standardjs.com)
+**Development status: not production-ready. Do not deploy the inherited runtime or install dependencies with production credentials.** This fork starts from the legacy [Staticman project](https://github.com/eduardoboucas/staticman), originally created by Eduardo Bouças and contributors. Its MIT licence and upstream Git history are retained. We are working towards a supported Node.js runtime and refreshed dependencies, automated tests, security review, reproducible container builds and generic documentation before any production release.
+
+Stasiekman will preserve Staticman's Git-backed comment submission API and YAML/JSON data files. Existing comments in site repositories are not migrated or altered. Compatibility claims will be limited to tested workflows. No release or public container image exists yet.
+
+## Legacy documentation (for historical reference only)
 
 > Static sites with superpowers
 
