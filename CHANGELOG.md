@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Reject missing, blank or null required submission fields; discard undeclared empty form controls without rejecting otherwise valid legacy submissions.
+- Normalize nullable provider review descriptions and user profile fields, classify GitHub write conflicts with sanitized diagnostics, and paginate bounded GitHub invitation lookups.
+- Generate unique default sample filenames without changing user-configured paths; preserve literal replacement values, zero and false during placeholder expansion. Support front matter transform lists and empty optional content, and escape multiline and pipe-containing data in moderation previews.
+- Enrol notifications only after a successful write or review; preserve raw subscriber email, and fail before writing if GitLab moderation is combined with unsupported notifications.
+- Replace reCAPTCHA verification with a bounded, fail-closed HTTPS adapter; handle Mailgun duplicate membership versus provider failures; reconcile owned orphan branches after definite provider rejection when no review exists. Deduplicate moderation notifications within a process, including repository, pull request, closure time and merge state; skip mail for stale closure events. Persistent deduplication across restarts or replicas remains outstanding (see [notification idempotency design](docs/notification-idempotency.md)).
+- Update UUID and markdown-table and adopt Jest 30's Node 24 ESM test bridge, preserving the CommonJS application and UUID v1 format. Add regression fixtures for existing YAML configuration and slug generation behavior; keep js-yaml and slug at their current compatible versions pending unchanged compatibility fixture results or an explicit, opt-in migration/deprecation.
+
+These changes are development work only; the v0.1.0 release is unchanged. GitLab, external OAuth, Mailgun and legacy token/v1 modes remain experimental and require provider validation before production use.
+
 ## v0.1.0 (stable, GitHub App scope)
 
 - First stable release for anonymous GitHub App v2/v3 direct submissions and moderated pull requests with signed callbacks.
