@@ -109,3 +109,20 @@ test('a reopened PR closed as merged later represents a new delivery', async () 
   expect(mockProcessMerge).toHaveBeenCalledTimes(1)
   expect(mockDeleteBranch).toHaveBeenCalledTimes(2)
 })
+
+test('an old unmerged close delivered after a later merge does not notify', async () => {
+  const stale = {
+    ...data,
+    pull_request: { ...data.pull_request, closed_at: '2026-01-01T00:00:00Z', merged: false }
+  }
+  await expect(handlePR('blog', stale)).resolves.toBeNull()
+  expect(mockProcessMerge).not.toHaveBeenCalled()
+  expect(mockDeleteBranch).not.toHaveBeenCalled()
+  const later = {
+    ...data,
+    pull_request: { ...data.pull_request, closed_at: '2026-01-01T00:01:00Z', merged: true }
+  }
+  await handlePR('blog', later)
+  expect(mockProcessMerge).toHaveBeenCalledTimes(1)
+  expect(mockDeleteBranch).toHaveBeenCalledTimes(1)
+})
