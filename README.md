@@ -68,6 +68,8 @@ Zero known npm audit findings were observed during release preparation; this is 
 
 ## Development and contribution
 
+Use the latest Node.js 24 LTS patch release (the Jest 30 ESM bridge requires Node 24.9+). The test scripts enable the Node VM modules flag for Jest only; runtime startup stays CommonJS without that flag.
+
 ```sh
 npm ci --ignore-scripts
 npm test -- --runInBand
