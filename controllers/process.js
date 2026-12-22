@@ -1,7 +1,7 @@
 'use strict'
 
 const errorHandler = require('../lib/ErrorHandler')
-const reCaptcha = require('express-recaptcha')
+const verifyRecaptcha = require('../lib/Recaptcha')
 const Staticman = require('../lib/Staticman')
 
 // The server-wide origin policy is applied first. A site allowlist further
@@ -54,14 +54,11 @@ function checkRecaptcha (staticman, req) {
         return reject(errorHandler('RECAPTCHA_CONFIG_MISMATCH'))
       }
 
-      reCaptcha.init(reCaptchaOptions.siteKey, decryptedSecret)
-      reCaptcha.verify(req, err => {
-        if (err) {
-          return reject(errorHandler(err))
-        }
-
-        return resolve(true)
-      })
+      const token = [req.body, req.query, req.params]
+        .map(source => source && source['g-recaptcha-response'])
+        .find(value => value !== undefined)
+      return verifyRecaptcha(decryptedSecret, token)
+        .then(resolve, reject)
     }).catch(err => reject(err))
   })
 }
