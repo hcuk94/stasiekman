@@ -91,3 +91,17 @@ test('uses only a trusted opaque delivery ID as Mailgun reconciliation metadata'
   notification.send('thread@example.invalid', {}, {}, {deliveryId: 'not-a-digest'})
   expect(mockSendFn.mock.calls[1][0]['v:stasiekman_delivery_id']).toBeUndefined()
 })
+
+test('selects only the operator-controlled site sender, with the instance fallback', async () => {
+  mockSendFn.mockImplementation((data, callback) => callback(null, {}))
+  const notification = new Notification(mockMailAgent)
+  await notification.send('thread@example.invalid', {}, { fromAddress: 'request@example.invalid' }, { fromAddress: 'authorised@example.invalid' })
+  expect(mockSendFn.mock.calls[0][0].from).toBe('Staticman <authorised@example.invalid>')
+  await notification.send('thread@example.invalid', {}, { fromAddress: 'request@example.invalid' }, { fromAddress: null })
+  expect(mockSendFn.mock.calls[1][0].from).toBe(`Staticman <${config.get('email.fromAddress')}>`)
+})
+
+test.each(['a@example.invalid\r\nX-Test: value', 'Display Name <a@example.invalid>', 'a@example.invalid,b@example.invalid', 'bad@@example.invalid'])('rejects invalid sender before calling the SDK', async fromAddress => {
+  await expect(new Notification(mockMailAgent).send('thread@example.invalid', {}, {}, { fromAddress })).rejects.toThrow('Invalid notification sender address')
+  expect(mockSendFn).not.toHaveBeenCalled()
+})

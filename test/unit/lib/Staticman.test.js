@@ -1919,3 +1919,26 @@ describe('Staticman interface', () => {
     })
   })
 })
+
+test('initialises Mailgun using the site region or instance fallback', async () => {
+  const mockMemberLookup = { lists: jest.fn(), domain: 'example.invalid' }
+  const mockMailgun = jest.fn(() => mockMemberLookup)
+  jest.doMock('../../../lib/Mailgun', () => mockMailgun)
+  const Staticman = require('../../../lib/Staticman')
+  const staticman = await new Staticman(mockParameters)
+  const runtimeConfig = require('../../../config')
+  const previous = runtimeConfig.get('email.region')
+  try {
+    runtimeConfig.set('email.region', 'eu')
+    mockConfig.set('notifications.enabled', true)
+    staticman.siteConfig = mockConfig
+    expect(staticman._initialiseSubscriptions()).not.toBeNull()
+    expect(mockMailgun).toHaveBeenLastCalledWith(expect.objectContaining({ region: 'eu' }))
+    mockConfig.set('notifications.region', 'us')
+    expect(staticman._initialiseSubscriptions()).not.toBeNull()
+    expect(mockMailgun).toHaveBeenLastCalledWith(expect.objectContaining({ region: 'us' }))
+  } finally {
+    runtimeConfig.set('email.region', previous)
+    jest.dontMock('../../../lib/Mailgun')
+  }
+})

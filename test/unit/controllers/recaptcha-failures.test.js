@@ -74,6 +74,7 @@ test('a genuine negative verdict fails without writing', async () => {
   const failedScope = scope().reply(200, { success: false, 'error-codes': ['invalid-input-response'] })
   const { req, res } = request()
   await processRequest(req, res)
+  expect(res.status).toHaveBeenCalledWith(400)
   expect(res.send).toHaveBeenCalledWith(expect.objectContaining({ success: false, errorCode: 'RECAPTCHA_INVALID_INPUT_RESPONSE' }))
   expect(mockProcessEntry).not.toHaveBeenCalled()
   expect(failedScope.isDone()).toBe(true)

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Honor per-site notification sender settings and add fixed US/EU Mailgun region selection with configuration validation.
+- Return 4xx for deterministic entry validation and authentication request errors while preserving existing JSON error codes, approved redirects, provider 5xx and legacy spam behavior.
+
 - Validate Node.js 24 and 26 LTS in CI and use the patched Node.js 26.15.1 Docker base. Node 24 remains supported for native deployments.
 
 - Update UUID and Markdown table generation with CommonJS runtime smoke tests and a narrowly scoped Jest 29 ESM transform. Keep the development and production dependency audits clean.
