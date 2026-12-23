@@ -1702,11 +1702,10 @@ describe('Staticman interface', () => {
       expect(staticman._initialiseSubscriptions).not.toHaveBeenCalled()
     })
 
-    test.each([false, true])('enrols original email after the write (moderation %s)', async moderation => {
+    test.each([false, true])('keeps notifications without automatic enrollment after write (moderation %s)', async moderation => {
       const Staticman = require('../../../lib/Staticman')
       const staticman = await new Staticman(mockParameters)
       const fields = mockHelpers.getFields()
-      const originalEmail = fields.email
       const events = []
       mockConfig.set('allowedFields', Object.keys(fields))
       mockConfig.set('moderation', moderation)
@@ -1721,8 +1720,8 @@ describe('Staticman interface', () => {
       staticman._initialiseSubscriptions = () => ({ set, send })
 
       await expect(staticman.processEntry(fields, { parent: 'post', subscribe: 'email' })).resolves.toHaveProperty('fields')
-      expect(set).toHaveBeenCalledWith('post', originalEmail)
-      expect(events).toEqual(moderation ? ['write', 'set'] : ['write', 'set', 'send'])
+      expect(set).not.toHaveBeenCalled()
+      expect(events).toEqual(moderation ? ['write'] : ['write', 'send'])
       expect(write).toHaveBeenCalledTimes(1)
     })
 
@@ -1752,7 +1751,7 @@ describe('Staticman interface', () => {
       }
     )
 
-    test('subscribes the user to notifications', async () => {
+    test('does not enroll a supplied address even for an authenticated entry without verified consent', async () => {
       const mockSubscriptionSet = jest.fn(() => Promise.resolve(true))
 
       jest.mock('./../../../lib/SubscriptionsManager', () => {
@@ -1775,6 +1774,10 @@ describe('Staticman interface', () => {
       mockConfig.set('notifications.enabled', true)
 
       staticman.siteConfig = mockConfig
+      staticman._checkAuth = async () => {
+        staticman.gitUser = new User('github', 'synthetic', fields.email, 'Synthetic')
+        return true
+      }
       staticman._checkForSpam = () => Promise.resolve(fields)
       staticman.git.writeFile = jest.fn(() => {
         return Promise.resolve()
@@ -1784,8 +1787,8 @@ describe('Staticman interface', () => {
         fields,
         options
       ).then(response => {
-        expect(mockSubscriptionSet.mock.calls[0][0]).toBe(options.parent)
-        expect(mockSubscriptionSet.mock.calls[0][1]).toBe(mockHelpers.getFields().email)
+        expect(response).toHaveProperty('fields')
+        expect(mockSubscriptionSet).not.toHaveBeenCalled()
       })
     })
 
@@ -1885,7 +1888,7 @@ describe('Staticman interface', () => {
     })
 
     describe('`processMerge()`', () => {
-      test('subscribes the user to notifications', async () => {
+      test('delivers notifications for an approved entry to existing subscribers', async () => {
         const mockSubscriptionSend = jest.fn()
 
         jest.mock('./../../../lib/SubscriptionsManager', () => {

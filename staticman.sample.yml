@@ -47,9 +47,9 @@ comments:
   # Name of the site. Used in notification emails.
   name: "eduardoboucas.com"
 
-  # Notification settings. When enabled, users can choose to receive notifications
-  # via email when someone adds a reply or a new comment. This requires an account
-  # with Mailgun, which you can get for free at http://mailgun.com.
+  # Experimental reply notifications for confirmed subscribers managed by the
+  # operator in Mailgun. Automatic subscription enrollment from entry requests
+  # is disabled until a verified consent mechanism is supported.
   #notifications:
     # Enable notifications
     #enabled: true

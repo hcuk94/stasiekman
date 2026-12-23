@@ -138,7 +138,7 @@ const schema = {
   },
   notifications: {
     enabled: {
-      doc: 'Whether email notifications are enabled. This allows users to subscribe to future comments on a thread. A [Mailgun](http://mailgun.com) account is required.',
+      doc: 'Whether experimental reply notifications are enabled for existing confirmed subscribers managed in Mailgun. Automatic enrollment is not enabled until verified consent is supported.',
       format: Boolean,
       default: false
     },

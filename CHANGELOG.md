@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Experimental notifications continue to deliver to existing subscribers but no longer enroll new subscribers from entry forms pending verified consent support.
+
 - Honor per-site notification sender settings and add fixed US/EU Mailgun region selection with configuration validation.
 - Return 4xx for deterministic entry validation and authentication request errors while preserving existing JSON error codes, approved redirects, provider 5xx and legacy spam behavior.
 
