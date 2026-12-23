@@ -64,6 +64,12 @@ comments:
     # Mailgun domain (encrypted)
     #domain: "4r3e2w1q"
 
+    # Optional, authorised bare sender address (not a display name).
+    #fromAddress: "comments@example.org"
+
+    # Optional Mailgun API region, "us" or "eu"; defaults to instance setting.
+    #region: "eu"
+
   # (*) REQUIRED
   #
   # Destination path (directory) for the data files. Accepts placeholders.

@@ -489,3 +489,30 @@ test('redirects fail closed before site policy is available, and origin denial n
   expect(response.redirect).not.toHaveBeenCalled()
   expect(response.status).toHaveBeenCalledWith(403)
 })
+
+test.each([
+  ['MISSING_REQUIRED_FIELDS', 400],
+  ['INVALID_FIELDS', 400],
+  ['INVALID_ENTRY_PATH', 400],
+  ['BRANCH_MISMATCH', 400],
+  ['MISSING_CONFIG_BLOCK', 400],
+  ['AUTH_TOKEN_MISSING', 401],
+  ['GITHUB_AUTH_TOKEN_INVALID', 401],
+  ['RECAPTCHA_MISSING_CREDENTIALS', 400],
+  ['invalid-input-response', 400],
+  ['RECAPTCHA_VERIFICATION_FAILED', 403],
+  ['ORIGIN_NOT_ALLOWED', 403],
+  ['IS_SPAM', 500],
+  ['PARSING_ERROR', 500],
+  ['MISSING_CONFIG_FIELDS', 500],
+  ['RECAPTCHA_VERIFY_UNAVAILABLE', 500],
+  ['invalid-input-secret', 500],
+  ['ERROR_PROCESSING_ENTRY', 500]
+])('entry status for %s is %s while preserving the safe response', (code, status) => {
+  const sendResponse = require('../../../controllers/process').sendResponse
+  const res = mockHelpers.getMockResponse()
+  sendResponse(res, { err: { _smErrorCode: code, statusCode: 422, secret: 'synthetic' } })
+  expect(res.status).toHaveBeenCalledWith(status)
+  expect(res.send.mock.calls[0][0]).toMatchObject({ success: false, errorCode: errorHandler.getErrorCode(code) })
+  expect(JSON.stringify(res.send.mock.calls[0][0])).not.toContain('synthetic')
+})

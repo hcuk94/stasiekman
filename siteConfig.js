@@ -1,6 +1,7 @@
 'use strict'
 
 const convict = require('convict')
+const { validateFromAddress } = require('./lib/NotificationSettings')
 
 const schema = {
   allowedFields: {
@@ -150,6 +151,18 @@ const schema = {
       doc: 'Mailgun domain',
       format: 'EncryptedString',
       default: null
+    },
+    fromAddress: {
+      doc: 'Optional bare sender email address, authorised for the selected Mailgun domain. Falls back to the instance email.fromAddress.',
+      format: validateFromAddress,
+      default: null,
+      nullable: true
+    },
+    region: {
+      doc: 'Mailgun API region (us or eu). Falls back to the instance email.region.',
+      format: ['us', 'eu'],
+      default: null,
+      nullable: true
     }
   },
   path: {

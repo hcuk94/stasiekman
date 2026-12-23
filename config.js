@@ -4,6 +4,7 @@ const convict = require('convict')
 const path = require('path')
 const fs = require('fs')
 const { validateLedgerPath } = require('./lib/NotificationLedger')
+const { validateFromAddress } = require('./lib/NotificationSettings')
 
 const schema = {
   akismet: {
@@ -49,9 +50,15 @@ const schema = {
     },
     fromAddress: {
       doc: 'Email address to send notifications from. Will be overridden by a `notifications.fromAddress` parameter in the site config, if one is set.',
-      format: String,
+      format: validateFromAddress,
       default: 'noreply@staticman.net',
       env: 'EMAIL_FROM'
+    },
+    region: {
+      doc: 'Mailgun API region (us or eu). Can be overridden by notifications.region in the site configuration.',
+      format: ['us', 'eu'],
+      default: 'us',
+      env: 'EMAIL_REGION'
     }
   },
   notificationLedgerPath: {

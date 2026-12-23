@@ -45,3 +45,16 @@ test('passes a durable delivery claim only around the actual send, not the looku
   expect(deliver).toHaveBeenCalledTimes(1)
   expect(send.mock.calls[0][0]['v:stasiekman_delivery_id']).toEqual(deliveryId)
 })
+
+test('resolves site sender through the actual subscription notification path', async () => {
+  const send = jest.fn((data, callback) => callback(null, { message: 'Queued' }))
+  const mail = {
+    domain: 'example.invalid',
+    lists: () => ({ info: callback => callback(null, { list: {} }) }),
+    messages: () => ({ send })
+  }
+  const manager = new SubscriptionsManager({ username: 'example', repository: 'test' }, {}, mail)
+  const site = { get: key => ({ 'notifications.fromAddress': 'site@example.invalid', name: 'Test site', allowedOrigins: [] })[key] }
+  await manager.send('entry', {}, { fromAddress: 'untrusted@example.invalid' }, site)
+  expect(send.mock.calls[0][0].from).toBe('Staticman <site@example.invalid>')
+})

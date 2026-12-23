@@ -301,7 +301,7 @@ test.each([
 
   replySite('github', site)
   const failure = await request({ fields: {}, options: { redirectError: destination } })
-  expect(failure.status).toBe(allowed ? 302 : 500)
+  expect(failure.status).toBe(allowed ? 302 : 400)
   if (allowed) expect(failure.headers.location).toBe(destination)
   else expect(failure.data.success).toBe(false)
   expect(nock.isDone()).toBe(true)
@@ -385,4 +385,21 @@ test('signed webhook persists real adapter acknowledgement and retries only clea
     Object.entries(previous).forEach(([key, value]) => config.set(key, value))
     fs.rmSync(directory, { recursive: true, force: true })
   }
+})
+
+test.each([
+  ['v2', {}, 'MISSING_REQUIRED_FIELDS'],
+  ['v3', { message: 'hello', unexpected: 'value' }, 'INVALID_FIELDS']
+])('entry %s reports deterministic request validation errors without writing', async (version, fields, code) => {
+  config.set('githubToken', null)
+  const site = yaml.dump({ comments: {
+    branch: 'main', allowedFields: ['message'], requiredFields: ['message'],
+    format: 'yaml', path: 'comments', moderation: false
+  } })
+  replySite('github', site)
+  const route = version === 'v2' ? '/v2/entry/demo/blog/main/comments' : '/v3/entry/github/demo/blog/main/comments'
+  const response = await post(route, { fields })
+  expect(response.status).toBe(400)
+  expect(response.data).toMatchObject({ success: false, errorCode: code })
+  expect(nock.isDone()).toBe(true)
 })

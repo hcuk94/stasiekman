@@ -90,9 +90,31 @@ function process (staticman, req, res, allowedOrigins = []) {
   })
 }
 
+// Classify only deterministic entry-request error codes. In particular, never
+// forward raw provider status codes or mistake operator/upstream failures for
+// a malformed submission. Preserve the historic IS_SPAM status and JSON code.
+const clientErrorStatuses = new Map([
+  ['MISSING_REQUIRED_FIELDS', 400],
+  ['INVALID_FIELDS', 400],
+  ['INVALID_ENTRY_PATH', 400],
+  ['MISSING_CONFIG_BLOCK', 400],
+  ['BRANCH_MISMATCH', 400],
+  ['AUTH_TOKEN_MISSING', 401],
+  ['AUTH_TOKEN_INVALID', 401],
+  ['GITHUB_AUTH_TOKEN_MISSING', 401],
+  ['GITHUB_AUTH_TOKEN_INVALID', 401],
+  ['RECAPTCHA_MISSING_CREDENTIALS', 400],
+  ['RECAPTCHA_FAILED_DECRYPT', 400],
+  ['RECAPTCHA_CONFIG_MISMATCH', 400],
+  ['missing-input-response', 400],
+  ['invalid-input-response', 400],
+  ['RECAPTCHA_VERIFICATION_FAILED', 403],
+  ['ORIGIN_NOT_ALLOWED', 403]
+])
+
 function sendResponse (res, data, allowedOrigins = []) {
   const error = data && data.err
-  const statusCode = error ? (error._smErrorCode === 'ORIGIN_NOT_ALLOWED' ? 403 : 500) : 200
+  const statusCode = error ? (clientErrorStatuses.get(error._smErrorCode) || 500) : 200
 
   const redirect = error
     ? (error._smErrorCode === 'ORIGIN_NOT_ALLOWED' ? null : safeSiteUrl(data.redirectError, allowedOrigins))

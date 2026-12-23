@@ -1,6 +1,7 @@
 const mockMessages = { create: jest.fn() }
 const mockLists = { get: jest.fn(), create: jest.fn(), members: { createMember: jest.fn() } }
-jest.mock('mailgun.js', () => jest.fn().mockImplementation(() => ({ client: jest.fn(() => ({ messages: mockMessages, lists: mockLists })) })))
+const mockClient = jest.fn(() => ({ messages: mockMessages, lists: mockLists }))
+jest.mock('mailgun.js', () => jest.fn().mockImplementation(() => ({ client: mockClient })))
 const createMailgun = require('../../../lib/Mailgun')
 
 const mailgun = createMailgun({ apiKey: 'test', domain: 'example.invalid' })
@@ -23,4 +24,15 @@ test('sends messages and maps subscription callbacks to maintained Mailgun API',
 test('normalizes status errors without exposing upstream response content', async () => {
   mockLists.get.mockRejectedValue({ status: 404, details: 'private' })
   await expect(call(fn => mailgun.lists(address).info(fn))).rejects.toMatchObject({ statusCode: 404, message: 'Mailgun request failed' })
+})
+
+test.each([[undefined, 'https://api.mailgun.net'], ['us', 'https://api.mailgun.net'], ['eu', 'https://api.eu.mailgun.net']])('selects the fixed provider endpoint for %s', (region, url) => {
+  createMailgun({ apiKey: 'synthetic', domain: 'example.invalid', region })
+  expect(mockClient).toHaveBeenLastCalledWith({ username: 'api', key: 'synthetic', url })
+})
+
+test.each(['https://untrusted.example.invalid', 'EU', 'constructor'])('rejects unsupported region %s without constructing a client', region => {
+  mockClient.mockClear()
+  expect(() => createMailgun({ apiKey: 'synthetic', domain: 'example.invalid', region })).toThrow('Invalid Mailgun region')
+  expect(mockClient).not.toHaveBeenCalled()
 })
