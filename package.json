@@ -24,7 +24,7 @@
   },
   "homepage": "https://github.com/hcuk94/stasiekman#readme",
   "dependencies": {
-    "body-parser": "^1.20.3",
+    "body-parser": "^2.4.0",
     "convict": "^6.2.5",
     "express": "^4.22.1",
     "express-rate-limit": "^8.0.0",
